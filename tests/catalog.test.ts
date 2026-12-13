@@ -17,7 +17,7 @@ test("items carry the design's numbers", () => {
   expect(item("gpu")).toMatchObject({ price: 6500, u: 4, kw: 3.2, heatKw: 3.2, coolKw: null });
   expect(item("web")).toMatchObject({ price: 1200, u: 1, kw: 0.35, heatKw: 0.35 });
   expect(item("clim")).toMatchObject({ price: 4000, u: null, kw: 5, heatKw: 0, coolKw: 20 });
-  expect(item("rack")).toMatchObject({ price: 800, u: 42, kw: 0, heatKw: 0 });
+  expect(item("rack")).toMatchObject({ price: 800, u: 8, kw: 0, heatKw: 0 });
   expect(item("grid")).toMatchObject({ price: 6000, u: null, kw: 24, heatKw: 0 });
 });
 

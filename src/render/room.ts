@@ -61,12 +61,17 @@ export function drawRoom(ctx: CanvasRenderingContext2D, room: Room, cam: Camera)
   ctx.drawImage(paintHeat(room), x0, y0, room.cw * cell, room.ch * cell);
   ctx.restore();
 
-  // dots, thinned out when zoomed far out so they do not turn into noise
-  const every = ds < 7 ? 2 : 1;
+  // dots, only those on screen, thinned out when zoomed far out so they do not turn into noise
+  const every = ds < 4 ? 4 : ds < 7 ? 2 : 1;
   const size = Math.max(1.2, Math.min(2.4, ds * 0.1));
+  const { width: vw, height: vh } = ctx.canvas.getBoundingClientRect();
+  const fromX = Math.max(every, Math.ceil(-x0 / ds / every) * every);
+  const fromY = Math.max(every, Math.ceil(-y0 / ds / every) * every);
+  const toX = Math.min(room.w - 1, Math.floor((vw - x0) / ds));
+  const toY = Math.min(room.h - 1, Math.floor((vh - y0) / ds));
   ctx.fillStyle = P.floorDot;
-  for (let y = every; y < room.h; y += every) {
-    for (let x = every; x < room.w; x += every) {
+  for (let y = fromY; y <= toY; y += every) {
+    for (let x = fromX; x <= toX; x += every) {
       ctx.fillRect(x0 + x * ds - size / 2, y0 + y * ds - size / 2, size, size);
     }
   }

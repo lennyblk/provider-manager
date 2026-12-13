@@ -8,13 +8,13 @@ test("equipment matches the design table", () => {
     storage: { u: 2, kw: 0.6, price: 1900 },
     gpu: { u: 4, kw: 3.2, price: 6500 },
   });
-  expect(RACK).toEqual({ u: 42, price: 800, w: 6, h: 11 });
+  expect(RACK).toEqual({ u: 8, price: 800, w: 6, h: 11 });
   expect(CLIM).toEqual({ kw: 5, coolKw: 20, range: 12, price: 4000, w: 3, h: 3 });
   expect(GRID_UPGRADE).toEqual({ addKw: 24, price: 6000 });
 });
 
 test("config holds the design's starting values", () => {
-  expect(CONFIG.room).toEqual({ w: 96, h: 54 });
+  expect(CONFIG.room).toEqual({ w: 240, h: 135 });
   expect(CONFIG.heatCell).toBe(2);
   expect(CONFIG.network).toEqual({ w: 4, h: 6 });
   expect(CONFIG.startCapKw).toBe(48);

@@ -18,17 +18,17 @@ test("the hover card of a placed rack shows what it really draws and heats", () 
   const s = createGameState();
   const room = s.site.rooms[0]!;
   placeRack(s, room, 1, 1);
-  for (const k of ["gpu", "gpu", "web"] as const) addServer(s, room, 1, 1, k);
+  for (const k of ["gpu", "web", "web"] as const) addServer(s, room, 1, 1, k);
   const item = placedItem(objectAt(room, 1, 1)!);
   expect(item.id).toBe("rack");
-  expect(item.kw).toBeCloseTo(6.75);
-  expect(item.heatKw).toBeCloseTo(6.75);
-  expect(item.u).toBe(9);
+  expect(item.kw).toBeCloseTo(3.9);
+  expect(item.heatKw).toBeCloseTo(3.9);
+  expect(item.u).toBe(6);
   placeClim(s, room, 10, 3);
   expect(placedItem(objectAt(room, 10, 3)!)).toMatchObject({ id: "clim", kw: 5, coolKw: 20 });
 });
 
-test("a hot-rack log line names the rack by its number, without the 42U of the item name", () => {
+test("a hot-rack log line names the rack by its number, without the 8U of the item name", () => {
   const line = logLine({ minute: 500, code: "rack-hot", ref: 17 });
   expect(line.text).toBe("baie n°17 · au-dessus de 35 °C, bridée");
   expect(line.cls).toBe("alert");

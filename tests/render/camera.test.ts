@@ -11,10 +11,10 @@ test("screen and floor coordinates round-trip", () => {
   }
 });
 
-test("zoom is clamped between 0.25 and 2.5", () => {
+test("zoom is clamped between 0.12 and 2.5", () => {
   const cam: Camera = { x: 0, y: 0, zoom: 1 };
   expect(zoomAt(cam, 100, 100, 100).zoom).toBe(2.5);
-  expect(zoomAt(cam, 100, 100, 0.0001).zoom).toBe(0.25);
+  expect(zoomAt(cam, 100, 100, 0.0001).zoom).toBe(0.12);
 });
 
 test("the point under the cursor stays put when zooming", () => {
@@ -77,5 +77,5 @@ test("a game starts close enough to read a rack, with the network box on screen"
 
 test("on a screen big enough for the whole room, the start view is the fitted one", () => {
   const room = createRoom(1);
-  expect(startCamera(4000, 3000, room)).toEqual(fitCamera(4000, 3000, room));
+  expect(startCamera(10000, 7000, room)).toEqual(fitCamera(10000, 7000, room));
 });

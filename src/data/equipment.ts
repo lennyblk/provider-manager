@@ -13,7 +13,7 @@ export const SERVERS: Record<ServerKind, ServerSpec> = {
 };
 
 // w and h: footprint on the floor, in dots.
-export const RACK = { u: 42, price: 800, w: 6, h: 11 } as const;
+export const RACK = { u: 8, price: 800, w: 6, h: 11 } as const;
 
 // range: radius in dots, from the clim's centre.
 export const CLIM = { kw: 5, coolKw: 20, range: 12, price: 4000, w: 3, h: 3 } as const;

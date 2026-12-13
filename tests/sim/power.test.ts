@@ -11,9 +11,9 @@ test("a new game starts with one empty room and the design's values", () => {
   const s = createGameState();
   expect(s.site.rooms).toHaveLength(1);
   const room = s.site.rooms[0]!;
-  expect([room.w, room.h]).toEqual([96, 54]);
-  expect(room.net).toEqual({ x: 0, y: 24, w: 4, h: 6 });
-  expect(room.temp).toHaveLength(48 * 27);
+  expect([room.w, room.h]).toEqual([240, 135]);
+  expect(room.net).toEqual({ x: 0, y: 64, w: 4, h: 6 });
+  expect(room.temp).toHaveLength(120 * 68);
   expect([...room.temp].every((v) => v === 24)).toBe(true);
   expect(room.racks).toEqual([]);
   expect(room.clims).toEqual([]);

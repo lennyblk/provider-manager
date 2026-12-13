@@ -14,9 +14,9 @@ test("server bands stack from the bottom, height proportional to U", () => {
   const bands = serverBands(rack);
   expect(bands.map((b) => b.kind)).toEqual(["web", "storage", "gpu"]);
   const close = (a: number, b: number) => expect(a).toBeCloseTo(b, 10);
-  close(bands[0]!.from, 0); close(bands[0]!.to, 1 / 42);
-  close(bands[1]!.from, 1 / 42); close(bands[1]!.to, 3 / 42);
-  close(bands[2]!.from, 3 / 42); close(bands[2]!.to, 7 / 42);
+  close(bands[0]!.from, 0); close(bands[0]!.to, 1 / 8);
+  close(bands[1]!.from, 1 / 8); close(bands[1]!.to, 3 / 8);
+  close(bands[2]!.from, 3 / 8); close(bands[2]!.to, 7 / 8);
 });
 
 test("an empty rack has no bands", () => {

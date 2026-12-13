@@ -63,17 +63,18 @@ test("servers need a rack with enough free U", () => {
   const room = s.site.rooms[0]!;
   expect(addServer(s, room, 1, 1, "web")).toEqual({ ok: false, reason: "no-rack" });
 
-  placeRack(s, room, 1, 1); // 38U then a 4U gpu: exactly 42
-  fill(s, 1, 1, [...times(9, "gpu"), "storage"]);
+  placeRack(s, room, 1, 1); // 4U then a 4U gpu: exactly 8
+  fill(s, 1, 1, ["gpu"]);
   expect(addServer(s, room, 1, 1, "gpu").ok).toBe(true);
 
-  placeRack(s, room, 10, 1); // 40U: a gpu does not fit
-  fill(s, 10, 1, times(10, "gpu"));
+  placeRack(s, room, 10, 1); // 6U: a gpu does not fit
+  fill(s, 10, 1, ["storage", "storage", "storage"]);
   expect(addServer(s, room, 10, 1, "gpu")).toEqual({ ok: false, reason: "rack-full" });
 
-  placeRack(s, room, 20, 1); // 41U: a 1U web fits
-  fill(s, 20, 1, ["storage", ...times(39, "web")]);
+  placeRack(s, room, 20, 1); // 7U: a 1U web fits, then nothing does
+  fill(s, 20, 1, ["storage", ...times(5, "web")]);
   expect(addServer(s, room, 20, 1, "web").ok).toBe(true);
+  expect(addServer(s, room, 20, 1, "web")).toEqual({ ok: false, reason: "rack-full" });
 });
 
 test("a new server has no contract, a fresh id and goes on top of the stack", () => {
@@ -93,13 +94,13 @@ test("a new server has no contract, a fresh id and goes on top of the stack", ()
 test("power cap: an exact fit is allowed, one kW more is not", () => {
   const s = game(1e6);
   const room = s.site.rooms[0]!;
-  placeRack(s, room, 1, 1);
-  placeRack(s, room, 10, 1);
-  fill(s, 1, 1, times(10, "gpu")); // 32 kW
-  fill(s, 10, 1, [...times(3, "gpu"), ...times(4, "web")]); // 9.6 + 1.4 = 43 kW total
+  for (let i = 0; i < 6; i++) { placeRack(s, room, 10 * i, 1); fill(s, 10 * i, 1, ["gpu", "gpu"]); } // 38.4 kW
+  placeRack(s, room, 60, 1);
+  fill(s, 60, 1, ["gpu", ...times(4, "web")]); // 3.2 + 1.4 = 43 kW total
   expect(placeClim(s, room, 30, 30).ok).toBe(true); // 48 on a 48 cap
   expect(placeClim(s, room, 40, 30)).toEqual({ ok: false, reason: "power" });
-  expect(addServer(s, room, 10, 1, "web")).toEqual({ ok: false, reason: "power" });
+  placeRack(s, room, 70, 1);
+  expect(addServer(s, room, 70, 1, "web")).toEqual({ ok: false, reason: "power" });
 });
 
 test("cash: spending exactly the balance is allowed, a euro short is not", () => {

@@ -8,7 +8,7 @@ export interface Camera {
 
 // Pixels between two floor dots at zoom 1.
 export const DOT = 20;
-const MIN_ZOOM = 0.25;
+const MIN_ZOOM = 0.12;
 const MAX_ZOOM = 2.5;
 const MARGIN = 40;
 const KEEP = 80; // pixels of the room that always stay on screen
