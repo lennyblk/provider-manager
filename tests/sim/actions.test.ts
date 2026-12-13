@@ -1,0 +1,159 @@
+import { expect, test } from "vitest";
+import {
+  addServer,
+  buyGridUpgrade,
+  demolishAt,
+  objectAt,
+  placeClim,
+  placeRack,
+  removeServer,
+} from "../../src/sim/actions";
+import { createGameState, type GameState } from "../../src/sim/state";
+import type { ServerKind } from "../../src/data/equipment";
+
+function game(cash = 25000): GameState {
+  const s = createGameState();
+  s.cash = cash;
+  return s;
+}
+
+function fill(s: GameState, x: number, y: number, kinds: ServerKind[]): void {
+  const room = s.site.rooms[0]!;
+  for (const k of kinds) expect(addServer(s, room, x, y, k).ok).toBe(true);
+}
+
+const times = (n: number, k: ServerKind): ServerKind[] => Array<ServerKind>(n).fill(k);
+
+test("a rack is placed once on a free tile and paid for once", () => {
+  const s = game();
+  const room = s.site.rooms[0]!;
+  expect(placeRack(s, room, 3, 4).ok).toBe(true);
+  expect(s.cash).toBe(25000 - 800);
+  expect(objectAt(room, 3, 4)?.kind).toBe("rack");
+  expect(placeRack(s, room, 3, 4)).toEqual({ ok: false, reason: "occupied" });
+  expect(s.cash).toBe(25000 - 800);
+  expect(room.racks).toHaveLength(1);
+});
+
+test("tiles outside the room are refused", () => {
+  const s = game();
+  const room = s.site.rooms[0]!;
+  for (const [x, y] of [[-1, 0], [20, 0], [0, 12]] as const) {
+    expect(placeRack(s, room, x, y)).toEqual({ ok: false, reason: "outside" });
+    expect(placeClim(s, room, x, y)).toEqual({ ok: false, reason: "outside" });
+  }
+  expect(s.cash).toBe(25000);
+});
+
+test("a clim costs 4000 and cannot share a tile with a rack", () => {
+  const s = game();
+  const room = s.site.rooms[0]!;
+  expect(placeClim(s, room, 5, 5).ok).toBe(true);
+  expect(s.cash).toBe(21000);
+  expect(objectAt(room, 5, 5)?.kind).toBe("clim");
+  placeRack(s, room, 6, 6);
+  expect(placeClim(s, room, 6, 6)).toEqual({ ok: false, reason: "occupied" });
+  expect(placeRack(s, room, 5, 5)).toEqual({ ok: false, reason: "occupied" });
+});
+
+test("servers need a rack with enough free U", () => {
+  const s = game(1e6);
+  s.site.capKw = 1000; // only U matters here
+  const room = s.site.rooms[0]!;
+  expect(addServer(s, room, 1, 1, "web")).toEqual({ ok: false, reason: "no-rack" });
+
+  placeRack(s, room, 1, 1); // 38U then a 4U gpu: exactly 42
+  fill(s, 1, 1, [...times(9, "gpu"), "storage"]);
+  expect(addServer(s, room, 1, 1, "gpu").ok).toBe(true);
+
+  placeRack(s, room, 2, 1); // 40U: a gpu does not fit
+  fill(s, 2, 1, times(10, "gpu"));
+  expect(addServer(s, room, 2, 1, "gpu")).toEqual({ ok: false, reason: "rack-full" });
+
+  placeRack(s, room, 3, 1); // 41U: a 1U web fits
+  fill(s, 3, 1, ["storage", ...times(39, "web")]);
+  expect(addServer(s, room, 3, 1, "web").ok).toBe(true);
+});
+
+test("a new server has no contract, a fresh id and goes on top of the stack", () => {
+  const s = game();
+  const room = s.site.rooms[0]!;
+  placeRack(s, room, 1, 1);
+  const a = addServer(s, room, 1, 1, "web");
+  const b = addServer(s, room, 1, 1, "storage");
+  expect(a.ok && b.ok).toBe(true);
+  const rack = room.racks[0]!;
+  expect(rack.servers.map((x) => x.kind)).toEqual(["web", "storage"]);
+  expect(rack.servers[1]!.contractId).toBeNull();
+  if (a.ok && b.ok) expect(b.id).not.toBe(a.id);
+  expect(s.cash).toBe(25000 - 800 - 1200 - 1900);
+});
+
+test("power cap: an exact fit is allowed, one kW more is not", () => {
+  const s = game(1e6);
+  const room = s.site.rooms[0]!;
+  placeRack(s, room, 1, 1);
+  placeRack(s, room, 2, 1);
+  fill(s, 1, 1, times(10, "gpu")); // 32 kW
+  fill(s, 2, 1, [...times(3, "gpu"), ...times(4, "web")]); // 9.6 + 1.4 = 43 kW total
+  expect(placeClim(s, room, 5, 5).ok).toBe(true); // 48 on a 48 cap
+  expect(placeClim(s, room, 6, 5)).toEqual({ ok: false, reason: "power" });
+  expect(addServer(s, room, 2, 1, "web")).toEqual({ ok: false, reason: "power" });
+});
+
+test("cash: spending exactly the balance is allowed, a euro short is not", () => {
+  const s = game(800);
+  const room = s.site.rooms[0]!;
+  expect(placeRack(s, room, 1, 1).ok).toBe(true);
+  expect(s.cash).toBe(0);
+  const t = game(799);
+  expect(placeRack(t, t.site.rooms[0]!, 1, 1)).toEqual({ ok: false, reason: "cash" });
+  expect(t.cash).toBe(799);
+});
+
+test("the grid upgrade adds 24 kW for 6000", () => {
+  const s = game();
+  expect(buyGridUpgrade(s).ok).toBe(true);
+  expect(s.site.capKw).toBe(72);
+  expect(s.cash).toBe(19000);
+  const t = game(5999);
+  expect(buyGridUpgrade(t)).toEqual({ ok: false, reason: "cash" });
+  expect(t.site.capKw).toBe(48);
+});
+
+test("demolishing a rack refunds half of the rack and its servers", () => {
+  const s = game();
+  const room = s.site.rooms[0]!;
+  placeRack(s, room, 4, 4);
+  fill(s, 4, 4, ["web", "web"]);
+  const before = s.cash;
+  expect(demolishAt(s, room, 4, 4)).toBe(true);
+  expect(s.cash).toBe(before + (800 + 2 * 1200) * 0.5);
+  expect(objectAt(room, 4, 4)).toBeNull();
+  expect(demolishAt(s, room, 4, 4)).toBe(false);
+  expect(s.cash).toBe(before + 1600);
+});
+
+test("demolishing a clim refunds half of it", () => {
+  const s = game();
+  const room = s.site.rooms[0]!;
+  placeClim(s, room, 7, 7);
+  expect(demolishAt(s, room, 7, 7)).toBe(true);
+  expect(s.cash).toBe(25000 - 4000 + 2000);
+  expect(room.clims).toHaveLength(0);
+});
+
+test("removing one server refunds half and keeps the others in order", () => {
+  const s = game();
+  const room = s.site.rooms[0]!;
+  placeRack(s, room, 1, 1);
+  fill(s, 1, 1, ["web", "storage", "web"]);
+  const rack = room.racks[0]!;
+  const [a, b, c] = rack.servers.map((x) => x.id);
+  const before = s.cash;
+  expect(removeServer(s, rack, b!)).toBe(true);
+  expect(s.cash).toBe(before + 950);
+  expect(rack.servers.map((x) => x.id)).toEqual([a, c]);
+  expect(removeServer(s, rack, b!)).toBe(false);
+  expect(s.cash).toBe(before + 950);
+});

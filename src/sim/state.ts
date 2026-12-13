@@ -1,6 +1,9 @@
 import { CONFIG } from "../data/config";
 import type { ServerKind } from "../data/equipment";
 
+// Why an action was refused, in the order the checks run.
+export type Refusal = "outside" | "occupied" | "cash" | "power" | "no-rack" | "rack-full";
+
 export interface Server {
   id: number;
   kind: ServerKind;
