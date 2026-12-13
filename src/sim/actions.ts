@@ -14,8 +14,16 @@ function inside(room: Room, a: Rect): boolean {
   return Number.isInteger(a.x) && Number.isInteger(a.y) && a.x >= 0 && a.y >= 0 && a.x + a.w <= room.w && a.y + a.h <= room.h;
 }
 
-function taken(room: Room, a: Rect, ignore: Fixture | null = null): boolean {
-  return (ignore !== "net" && overlaps(a, room.net)) || (ignore !== "power" && overlaps(a, room.power)) || room.racks.some((r) => overlaps(a, rackRect(r))) || room.clims.some((c) => overlaps(a, climRect(c)));
+// Is an area taken? `ignore` is the item being moved, which may overlap where it stood.
+function taken(room: Room, a: Rect, ignore: Movable | null = null): boolean {
+  const skip = (kind: Movable["kind"], key: number | Fixture) =>
+    ignore !== null && ignore.kind === kind && (ignore.kind === "fixture" ? ignore.which : ignore.id) === key;
+  return (
+    (!skip("fixture", "net") && overlaps(a, room.net)) ||
+    (!skip("fixture", "power") && overlaps(a, room.power)) ||
+    room.racks.some((r) => !skip("rack", r.id) && overlaps(a, rackRect(r))) ||
+    room.clims.some((c) => !skip("clim", c.id) && overlaps(a, climRect(c)))
+  );
 }
 
 // Fixtures: what every room has from the start and the player can only move.
@@ -27,18 +35,44 @@ export function fixtureAt(room: Room, px: number, py: number): Fixture | null {
   return null;
 }
 
-export function checkMoveFixture(room: Room, which: Fixture, x: number, y: number): Refusal | null {
-  const area = { ...room[which], x, y };
+// Anything on the floor the move tool can pick up.
+export type Movable = { kind: "fixture"; which: Fixture } | { kind: "rack"; id: number } | { kind: "clim"; id: number };
+
+export function movableAt(room: Room, px: number, py: number): Movable | null {
+  const f = fixtureAt(room, px, py);
+  if (f) return { kind: "fixture", which: f };
+  const o = objectAt(room, px, py);
+  if (!o) return null;
+  return o.kind === "rack" ? { kind: "rack", id: o.rack.id } : { kind: "clim", id: o.clim.id };
+}
+
+export function movableRect(room: Room, m: Movable): Rect | null {
+  if (m.kind === "fixture") return room[m.which];
+  if (m.kind === "rack") { const r = room.racks.find((x) => x.id === m.id); return r ? rackRect(r) : null; }
+  const c = room.clims.find((x) => x.id === m.id);
+  return c ? climRect(c) : null;
+}
+
+export function checkMove(room: Room, m: Movable, x: number, y: number): Refusal | null {
+  const from = movableRect(room, m);
+  if (!from) return "outside";
+  const area = { ...from, x, y };
   if (!inside(room, area)) return "outside";
-  if (taken(room, area, which)) return "occupied";
+  if (taken(room, area, m)) return "occupied";
   return null;
 }
 
-// Moves a fixture so its top-left dot is (x, y); free of charge.
-export function moveFixture(room: Room, which: Fixture, x: number, y: number): Refusal | null {
-  const r = checkMoveFixture(room, which, x, y);
-  if (r === null) room[which] = { ...room[which], x, y };
-  return r;
+// Moves an item so its top-left dot is (x, y); free of charge.
+export function moveItem(room: Room, m: Movable, x: number, y: number): Refusal | null {
+  const r = checkMove(room, m, x, y);
+  if (r !== null) return r;
+  if (m.kind === "fixture") room[m.which] = { ...room[m.which], x, y };
+  else {
+    const it = (m.kind === "rack" ? room.racks : room.clims).find((o) => o.id === m.id)!;
+    it.x = x;
+    it.y = y;
+  }
+  return null;
 }
 
 // The equipment covering a point of the floor (px, py in dots, may be fractional).

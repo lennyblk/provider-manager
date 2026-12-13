@@ -5,7 +5,7 @@ import { clampCamera, pan, startCamera, toWorld, zoomAt, type Camera } from "./r
 import { drawEquipment, drawGhost } from "./render/equipment";
 import { PALETTE } from "./render/palette";
 import { drawFixtureGhost, drawRoom } from "./render/room";
-import { buyGridUpgrade, checkMoveFixture, fixtureAt, moveFixture, objectAt, removeServer, type Fixture } from "./sim/actions";
+import { buyGridUpgrade, checkMove, movableAt, movableRect, moveItem, objectAt, removeServer, type Movable } from "./sim/actions";
 import { usedKw } from "./sim/power";
 import { pushLog } from "./sim/log";
 import { createGameState } from "./sim/state";
@@ -26,8 +26,8 @@ let tool: Tool = { kind: "select" };
 let selectedId: number | null = null;
 let hover: { x: number; y: number; sx: number; sy: number } | null = null;
 let acc = 0;
-// A fixture being dragged with the select tool, and where the pointer grabbed it.
-let moving: { which: Fixture; dx: number; dy: number } | null = null;
+// An item being dragged with the move tool, and where the pointer grabbed it.
+let moving: { item: Movable; dx: number; dy: number } | null = null;
 // Grid upgrade feedback: the cabinet lights up for a moment when capacity grows.
 const FLASH_MS = 1500;
 let lastCap = state.site.capKw;
@@ -115,9 +115,10 @@ canvas.addEventListener("mousedown", (e) => {
   }
   if (e.button !== 0) return;
   const [x, y] = pointAt(e);
-  const fixture = tool.kind === "select" ? fixtureAt(room, x, y) : null;
-  if (fixture) {
-    moving = { which: fixture, dx: x - room[fixture].x, dy: y - room[fixture].y };
+  if (tool.kind === "move") {
+    const item = movableAt(room, x, y);
+    const r = item && movableRect(room, item);
+    if (item && r) moving = { item, dx: x - r.x, dy: y - r.y };
     return;
   }
   const out = applyTool(state, room, tool, x, y);
@@ -132,7 +133,7 @@ canvas.addEventListener("mousedown", (e) => {
 canvas.addEventListener("mousemove", (e) => {
   const [x, y] = pointAt(e);
   hover = { x, y, sx: e.clientX, sy: e.clientY };
-  canvas.style.cursor = moving ? "grabbing" : tool.kind === "select" && fixtureAt(room, x, y) ? "grab" : "";
+  canvas.style.cursor = moving ? "grabbing" : tool.kind === "move" && movableAt(room, x, y) ? "grab" : "";
   updateHoverTip();
 });
 canvas.addEventListener("mouseleave", () => {
@@ -149,7 +150,7 @@ window.addEventListener("mouseup", (e) => {
   drag = null;
   if (!moving) return;
   const [x, y] = pointAt(e);
-  const r = moveFixture(room, moving.which, Math.round(x - moving.dx), Math.round(y - moving.dy));
+  const r = moveItem(room, moving.item, Math.round(x - moving.dx), Math.round(y - moving.dy));
   if (r) pushLog(state, r);
   moving = null;
   refresh();
@@ -161,8 +162,11 @@ canvas.addEventListener("wheel", (e) => {
   userMoved = true;
 }, { passive: false });
 window.addEventListener("keydown", (e) => {
-  if (e.code === "Escape") {
-    tool = { kind: "select" };
+  const shortcut: Record<string, Tool> = { Escape: { kind: "select" }, KeyS: { kind: "select" }, KeyM: { kind: "move" }, KeyX: { kind: "demolish" } };
+  const next = shortcut[e.code];
+  if (next && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    tool = next;
+    moving = null;
     refresh();
     return;
   }
@@ -192,8 +196,11 @@ function frame(now: number): void {
   const hoverId = under ? (under.kind === "rack" ? under.rack.id : under.clim.id) : null;
   drawEquipment(ctx, room, cam, selectedId, hoverId);
   if (moving && hover) {
-    const target = { ...room[moving.which], x: Math.round(hover.x - moving.dx), y: Math.round(hover.y - moving.dy) };
-    drawFixtureGhost(ctx, cam, target, checkMoveFixture(room, moving.which, target.x, target.y) === null);
+    const from = movableRect(room, moving.item);
+    if (from) {
+      const target = { ...from, x: Math.round(hover.x - moving.dx), y: Math.round(hover.y - moving.dy) };
+      drawFixtureGhost(ctx, cam, target, checkMove(room, moving.item, target.x, target.y) === null);
+    }
   }
   if (hover && !moving) drawGhost(ctx, room, cam, tool, hover.x, hover.y, previewTool(state, room, tool, hover.x, hover.y));
 

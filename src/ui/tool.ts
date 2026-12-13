@@ -18,7 +18,7 @@ import type { GameState, Room } from "../sim/state";
 import type { ItemId } from "./catalog";
 
 export type BuildItem = Exclude<ItemId, "grid">;
-export type Tool = { kind: "select" } | { kind: "demolish" } | { kind: "build"; item: BuildItem };
+export type Tool = { kind: "select" } | { kind: "demolish" } | { kind: "move" } | { kind: "build"; item: BuildItem };
 export type ToolOutcome =
   | { type: "select"; target: Placed | null }
   | { type: "done"; id: number }
@@ -55,6 +55,7 @@ function build(state: GameState, room: Room, item: BuildItem, x: number, y: numb
 
 export function applyTool(state: GameState, room: Room, tool: Tool, px: number, py: number): ToolOutcome {
   if (tool.kind === "select") return { type: "select", target: objectAt(room, px, py) };
+  if (tool.kind === "move") return { type: "nothing" }; // dragging is handled by the view
   if (tool.kind === "demolish") return demolishAt(state, room, px, py) ? { type: "demolished" } : { type: "nothing" };
   const r = build(state, room, tool.item, ...toolOrigin(tool, px, py));
   if (r.ok) return { type: "done", id: r.id };

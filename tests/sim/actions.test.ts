@@ -4,7 +4,8 @@ import {
   buyGridUpgrade,
   demolishAt,
   fixtureAt,
-  moveFixture,
+  movableAt,
+  moveItem,
   objectAt,
   placeClim,
   placeRack,
@@ -206,12 +207,34 @@ test("the network box and the power cabinet can be moved to a free spot, for fre
   const s = game(1e6);
   const room = s.site.rooms[0]!;
   placeRack(s, room, 50, 50); // 50..56 × 50..61
-  expect(moveFixture(room, "net", 100, 20)).toBeNull();
+  expect(moveItem(room, { kind: "fixture", which: "net" }, 100, 20)).toBeNull();
   expect(room.net).toMatchObject({ x: 100, y: 20 });
-  expect(moveFixture(room, "net", 52, 52)).toBe("occupied");
-  expect(moveFixture(room, "net", room.w - 1, 0)).toBe("outside");
-  expect(moveFixture(room, "power", room.net.x + 1, room.net.y + 1)).toBe("occupied");
-  expect(moveFixture(room, "power", room.power.x + 1, room.power.y)).toBeNull(); // may overlap where it stood
+  expect(moveItem(room, { kind: "fixture", which: "net" }, 52, 52)).toBe("occupied");
+  expect(moveItem(room, { kind: "fixture", which: "net" }, room.w - 1, 0)).toBe("outside");
+  expect(moveItem(room, { kind: "fixture", which: "power" }, room.net.x + 1, room.net.y + 1)).toBe("occupied");
+  expect(moveItem(room, { kind: "fixture", which: "power" }, room.power.x + 1, room.power.y)).toBeNull(); // may overlap where it stood
   expect(room.net).toMatchObject({ x: 100, y: 20 });
   expect(s.cash).toBe(1e6 - 800);
+});
+
+test("placed racks and clims can be moved, servers and all, for free", () => {
+  const s = game(1e6);
+  const room = s.site.rooms[0]!;
+  placeRack(s, room, 50, 50);
+  addServer(s, room, 51, 51, "gpu");
+  placeClim(s, room, 60, 50);
+  const cash = s.cash;
+  const rack = movableAt(room, 52, 55)!;
+  expect(rack).toEqual({ kind: "rack", id: room.racks[0]!.id });
+  expect(moveItem(room, rack, 51, 50)).toBeNull(); // may overlap where it stood
+  expect(room.racks[0]).toMatchObject({ x: 51, y: 50 });
+  expect(room.racks[0]!.servers).toHaveLength(1);
+  expect(moveItem(room, rack, 58, 50)).toBe("occupied"); // onto the clim
+  const clim = movableAt(room, 61, 51)!;
+  expect(clim.kind).toBe("clim");
+  expect(moveItem(room, clim, 100, 100)).toBeNull();
+  expect(room.clims[0]).toMatchObject({ x: 100, y: 100 });
+  expect(movableAt(room, room.net.x + 1, room.net.y + 1)).toEqual({ kind: "fixture", which: "net" });
+  expect(movableAt(room, 150, 10)).toBeNull();
+  expect(s.cash).toBe(cash);
 });
