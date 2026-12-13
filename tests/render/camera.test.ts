@@ -1,25 +1,28 @@
 import { expect, test } from "vitest";
-import { clampCamera, fitCamera, pan, toScreen, toTile, zoomAt, type Camera } from "../../src/render/camera";
+import { clampCamera, fitCamera, pan, startCamera, START_ZOOM, toScreen, toWorld, zoomAt, type Camera } from "../../src/render/camera";
 import { createRoom } from "../../src/sim/state";
 
-test("screen and tile coordinates round-trip", () => {
+test("screen and floor coordinates round-trip", () => {
   for (const zoom of [1, 2.3]) {
     const cam: Camera = { x: 37, y: -12, zoom };
-    expect(toTile(cam, ...toScreen(cam, 7.5, 3.5))).toEqual([7, 3]);
+    const [x, y] = toWorld(cam, ...toScreen(cam, 7.5, 3.25));
+    expect(x).toBeCloseTo(7.5, 9);
+    expect(y).toBeCloseTo(3.25, 9);
   }
 });
 
-test("zoom is clamped between 0.4 and 3", () => {
+test("zoom is clamped between 0.25 and 2.5", () => {
   const cam: Camera = { x: 0, y: 0, zoom: 1 };
-  expect(zoomAt(cam, 100, 100, 100).zoom).toBe(3);
-  expect(zoomAt(cam, 100, 100, 0.0001).zoom).toBe(0.4);
+  expect(zoomAt(cam, 100, 100, 100).zoom).toBe(2.5);
+  expect(zoomAt(cam, 100, 100, 0.0001).zoom).toBe(0.25);
 });
 
-test("the tile under the cursor stays put when zooming", () => {
+test("the point under the cursor stays put when zooming", () => {
   const cam: Camera = { x: 20, y: 30, zoom: 1 };
-  const before = toTile(cam, 300, 200);
-  const after = toTile(zoomAt(cam, 300, 200, 1.1), 300, 200);
-  expect(after).toEqual(before);
+  const before = toWorld(cam, 300, 200);
+  const after = toWorld(zoomAt(cam, 300, 200, 1.1), 300, 200);
+  expect(after[0]).toBeCloseTo(before[0], 9);
+  expect(after[1]).toBeCloseTo(before[1], 9);
 });
 
 test("pan moves the view", () => {
@@ -48,9 +51,9 @@ test("the room can never be dragged fully off screen", () => {
     expect(y1).toBeGreaterThan(0);
     expect(x0).toBeLessThan(view.w);
     expect(y0).toBeLessThan(view.h);
-    // at least two tiles of the room stay visible on each axis
-    expect(Math.min(x1, view.w) - Math.max(x0, 0)).toBeGreaterThanOrEqual(2 * 40 * cam.zoom - 1e-9);
-    expect(Math.min(y1, view.h) - Math.max(y0, 0)).toBeGreaterThanOrEqual(2 * 40 * cam.zoom - 1e-9);
+    // at least 80 px of the room stay visible on each axis
+    expect(Math.min(x1, view.w) - Math.max(x0, 0)).toBeGreaterThanOrEqual(80 - 1e-9);
+    expect(Math.min(y1, view.h) - Math.max(y0, 0)).toBeGreaterThanOrEqual(80 - 1e-9);
   }
 });
 
@@ -58,4 +61,21 @@ test("clamping leaves a camera inside bounds untouched", () => {
   const room = createRoom(1);
   const cam = fitCamera(1200, 800, room);
   expect(clampCamera(cam, 1200, 800, room)).toEqual(cam);
+});
+
+test("a game starts close enough to read a rack, with the network box on screen", () => {
+  const room = createRoom(1);
+  const cam = startCamera(1000, 700, room);
+  expect(cam.zoom).toBe(START_ZOOM);
+  const [nx, ny] = toScreen(cam, room.net.x, room.net.y);
+  const [nx1, ny1] = toScreen(cam, room.net.x + room.net.w, room.net.y + room.net.h);
+  expect(nx).toBeGreaterThanOrEqual(0);
+  expect(ny).toBeGreaterThanOrEqual(0);
+  expect(nx1).toBeLessThanOrEqual(1000);
+  expect(ny1).toBeLessThanOrEqual(700);
+});
+
+test("on a screen big enough for the whole room, the start view is the fitted one", () => {
+  const room = createRoom(1);
+  expect(startCamera(4000, 3000, room)).toEqual(fitCamera(4000, 3000, room));
 });

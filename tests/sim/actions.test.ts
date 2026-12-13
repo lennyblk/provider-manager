@@ -24,7 +24,7 @@ function fill(s: GameState, x: number, y: number, kinds: ServerKind[]): void {
 
 const times = (n: number, k: ServerKind): ServerKind[] => Array<ServerKind>(n).fill(k);
 
-test("a rack is placed once on a free tile and paid for once", () => {
+test("a rack is placed once on a free spot and paid for once", () => {
   const s = game();
   const room = s.site.rooms[0]!;
   expect(placeRack(s, room, 3, 4).ok).toBe(true);
@@ -35,17 +35,18 @@ test("a rack is placed once on a free tile and paid for once", () => {
   expect(room.racks).toHaveLength(1);
 });
 
-test("tiles outside the room are refused", () => {
+test("spots outside the room, or not on a dot, are refused", () => {
   const s = game();
   const room = s.site.rooms[0]!;
-  for (const [x, y] of [[-1, 0], [20, 0], [0, 12]] as const) {
+  // a footprint that would cross a wall is outside too
+  for (const [x, y] of [[-1, 0], [room.w - 2, 0], [10, room.h - 2], [0.5, 10]] as const) {
     expect(placeRack(s, room, x, y)).toEqual({ ok: false, reason: "outside" });
     expect(placeClim(s, room, x, y)).toEqual({ ok: false, reason: "outside" });
   }
   expect(s.cash).toBe(25000);
 });
 
-test("a clim costs 4000 and cannot share a tile with a rack", () => {
+test("a clim costs 4000 and cannot overlap a rack", () => {
   const s = game();
   const room = s.site.rooms[0]!;
   expect(placeClim(s, room, 5, 5).ok).toBe(true);
@@ -66,13 +67,13 @@ test("servers need a rack with enough free U", () => {
   fill(s, 1, 1, [...times(9, "gpu"), "storage"]);
   expect(addServer(s, room, 1, 1, "gpu").ok).toBe(true);
 
-  placeRack(s, room, 2, 1); // 40U: a gpu does not fit
-  fill(s, 2, 1, times(10, "gpu"));
-  expect(addServer(s, room, 2, 1, "gpu")).toEqual({ ok: false, reason: "rack-full" });
+  placeRack(s, room, 10, 1); // 40U: a gpu does not fit
+  fill(s, 10, 1, times(10, "gpu"));
+  expect(addServer(s, room, 10, 1, "gpu")).toEqual({ ok: false, reason: "rack-full" });
 
-  placeRack(s, room, 3, 1); // 41U: a 1U web fits
-  fill(s, 3, 1, ["storage", ...times(39, "web")]);
-  expect(addServer(s, room, 3, 1, "web").ok).toBe(true);
+  placeRack(s, room, 20, 1); // 41U: a 1U web fits
+  fill(s, 20, 1, ["storage", ...times(39, "web")]);
+  expect(addServer(s, room, 20, 1, "web").ok).toBe(true);
 });
 
 test("a new server has no contract, a fresh id and goes on top of the stack", () => {
@@ -93,12 +94,12 @@ test("power cap: an exact fit is allowed, one kW more is not", () => {
   const s = game(1e6);
   const room = s.site.rooms[0]!;
   placeRack(s, room, 1, 1);
-  placeRack(s, room, 2, 1);
+  placeRack(s, room, 10, 1);
   fill(s, 1, 1, times(10, "gpu")); // 32 kW
-  fill(s, 2, 1, [...times(3, "gpu"), ...times(4, "web")]); // 9.6 + 1.4 = 43 kW total
-  expect(placeClim(s, room, 5, 5).ok).toBe(true); // 48 on a 48 cap
-  expect(placeClim(s, room, 6, 5)).toEqual({ ok: false, reason: "power" });
-  expect(addServer(s, room, 2, 1, "web")).toEqual({ ok: false, reason: "power" });
+  fill(s, 10, 1, [...times(3, "gpu"), ...times(4, "web")]); // 9.6 + 1.4 = 43 kW total
+  expect(placeClim(s, room, 30, 30).ok).toBe(true); // 48 on a 48 cap
+  expect(placeClim(s, room, 40, 30)).toEqual({ ok: false, reason: "power" });
+  expect(addServer(s, room, 10, 1, "web")).toEqual({ ok: false, reason: "power" });
 });
 
 test("cash: spending exactly the balance is allowed, a euro short is not", () => {
@@ -156,4 +157,27 @@ test("removing one server refunds half and keeps the others in order", () => {
   expect(rack.servers.map((x) => x.id)).toEqual([a, c]);
   expect(removeServer(s, rack, b!)).toBe(false);
   expect(s.cash).toBe(before + 950);
+});
+
+test("footprints may touch but not overlap, and nothing goes on the network box", () => {
+  const s = game(1e6);
+  const room = s.site.rooms[0]!;
+  expect(placeRack(s, room, 20, 10).ok).toBe(true); // 20..26 × 10..21
+  expect(placeRack(s, room, 26, 10).ok).toBe(true); // touches on the right
+  expect(placeRack(s, room, 25, 15)).toEqual({ ok: false, reason: "occupied" });
+  expect(placeClim(s, room, 20, 21).ok).toBe(true); // touches below
+  expect(placeClim(s, room, room.net.x + 1, room.net.y + 1)).toEqual({ ok: false, reason: "occupied" });
+  expect(objectAt(room, 22.5, 15.2)?.kind).toBe("rack");
+  expect(objectAt(room, 19.9, 15)).toBeNull();
+});
+
+test("racks are numbered in order and numbers are not reused", () => {
+  const s = game(1e6);
+  const room = s.site.rooms[0]!;
+  placeRack(s, room, 10, 10);
+  placeRack(s, room, 20, 10);
+  expect(room.racks.map((r) => r.no)).toEqual([1, 2]);
+  demolishAt(s, room, 21, 11);
+  placeRack(s, room, 30, 10);
+  expect(room.racks.map((r) => r.no)).toEqual([1, 3]);
 });

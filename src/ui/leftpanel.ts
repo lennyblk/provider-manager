@@ -1,7 +1,7 @@
 import { CONFIG } from "../data/config";
 import { CLIM, RACK, SERVERS } from "../data/equipment";
 import { fmtEur, fmtEurRate, fmtKw, fmtTemp, t } from "../i18n";
-import { isThrottled, tileTemp } from "../sim/heat";
+import { isThrottled, rackTemp } from "../sim/heat";
 import { rackKw, rackU } from "../sim/power";
 import type { Clim, GameState, Rack, Room } from "../sim/state";
 import { itemKeys } from "./catalog";
@@ -19,9 +19,9 @@ function summary(state: GameState, room: Room): HTMLElement {
   const s = section(t("panel.room"));
   s.append(
     row(t("room.racks"), String(sum.racks)),
-    row(t("item.web.name"), String(sum.servers.web)),
-    row(t("item.storage.name"), String(sum.servers.storage)),
-    row(t("item.gpu.name"), String(sum.servers.gpu)),
+    row(t("item.web.name"), String(sum.servers.web), "web"),
+    row(t("item.storage.name"), String(sum.servers.storage), "storage"),
+    row(t("item.gpu.name"), String(sum.servers.gpu), "gpu"),
     row(t("room.clims"), String(sum.clims)),
     row(t("room.cooling"), `${fmtKw(sum.coolingKw)} / ${fmtKw(sum.coolingCapKw)}`, "cold"),
     row(t("top.power"), `${fmtKw(sum.usedKw)} / ${fmtKw(sum.capKw)}`),
@@ -40,7 +40,7 @@ function rackCard(room: Room, rack: Rack): HTMLElement[] {
     row(t("card.u"), `${used}U / ${RACK.u}U`),
     row(t("card.kw"), fmtKw(kw)),
     row(t("card.heat"), fmtKw(kw), kw > 0 ? "heat" : "hi"),
-    row(t("card.temp"), fmtTemp(tileTemp(room, rack.x, rack.y)), hot ? "alert" : "hi"),
+    row(t("card.temp"), fmtTemp(rackTemp(room, rack)), hot ? "alert" : "hi"),
     row(t("card.state"), t(hot ? "card.throttled" : "card.ok"), hot ? "alert" : "cold"),
     row(t("card.elec"), fmtEurRate(kw * CONFIG.kwhPrice)),
     row(t("card.earns"), "—"),
@@ -80,7 +80,7 @@ function climCard(clim: Clim): HTMLElement[] {
     el("div", "hi", t(itemKeys("clim").name)),
     el("p", "desc", t(itemKeys("clim").desc)),
     row(t("card.removed"), `${fmtKw(clim.removedKw)} / ${fmtKw(CLIM.coolKw)}`, "cold"),
-    row(t("card.range"), `${CLIM.range} ${t("unit.tiles")}`),
+    row(t("card.range"), `${CLIM.range} ${t("unit.dots")}`),
     row(t("card.kw"), fmtKw(CLIM.kw)),
     row(t("card.elec"), fmtEurRate(CLIM.kw * CONFIG.kwhPrice)),
   ];

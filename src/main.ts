@@ -1,7 +1,7 @@
 import "./style.css";
 import { setLang, type Lang } from "./i18n";
 import { advanceClock } from "./loop";
-import { clampCamera, fitCamera, pan, toTile, zoomAt, type Camera } from "./render/camera";
+import { clampCamera, pan, startCamera, toWorld, zoomAt, type Camera } from "./render/camera";
 import { drawEquipment, drawGhost } from "./render/equipment";
 import { PALETTE } from "./render/palette";
 import { drawRoom } from "./render/room";
@@ -41,7 +41,7 @@ function resize(): void {
   canvas.width = Math.round(viewW * dpr);
   canvas.height = Math.round(viewH * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  cam = userMoved ? clampCamera(cam, viewW, viewH, room) : fitCamera(viewW, viewH, room);
+  cam = userMoved ? clampCamera(cam, viewW, viewH, room) : startCamera(viewW, viewH, room);
 }
 new ResizeObserver(resize).observe(canvas);
 resize();
@@ -85,9 +85,10 @@ const toolbar = mountToolbar(
   },
 );
 
-function tileAt(e: MouseEvent): [number, number] {
+// Pointer position on the floor, in dots.
+function pointAt(e: MouseEvent): [number, number] {
   const rect = canvas.getBoundingClientRect();
-  return toTile(cam, e.clientX - rect.left, e.clientY - rect.top);
+  return toWorld(cam, e.clientX - rect.left, e.clientY - rect.top);
 }
 
 // Short card for the equipment under the pointer, select tool only.
@@ -106,7 +107,7 @@ canvas.addEventListener("mousedown", (e) => {
     return;
   }
   if (e.button !== 0) return;
-  const [x, y] = tileAt(e);
+  const [x, y] = pointAt(e);
   const out = applyTool(state, room, tool, x, y);
   if (out.type === "select") {
     selectedId = out.target ? (out.target.kind === "rack" ? out.target.rack.id : out.target.clim.id) : null;
@@ -117,7 +118,7 @@ canvas.addEventListener("mousedown", (e) => {
   updateHoverTip();
 });
 canvas.addEventListener("mousemove", (e) => {
-  const [x, y] = tileAt(e);
+  const [x, y] = pointAt(e);
   hover = { x, y, sx: e.clientX, sy: e.clientY };
   updateHoverTip();
 });

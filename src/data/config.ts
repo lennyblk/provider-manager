@@ -1,5 +1,9 @@
 export const CONFIG = {
-  grid: { w: 20, h: 12 },
+  // The room floor is measured in dots (20 px apart at zoom 1); equipment snaps to them.
+  room: { w: 96, h: 54 },
+  // Heat is computed on cells of heatCell × heatCell dots.
+  heatCell: 2,
+  network: { w: 4, h: 6 },
   startCapKw: 48,
   startCash: 25000,
   startReputation: 50,
@@ -14,7 +18,7 @@ export const CONFIG = {
   heat: {
     ambient: 24,
     start: 24,
-    src: 0.25,
+    src: 0.9,
     diff: 0.12,
     leak: 0.003,
     pull: 0.3,

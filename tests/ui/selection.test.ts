@@ -23,7 +23,7 @@ test("the room summary counts equipment, power and cooling", () => {
   const room = s.site.rooms[0]!;
   placeRack(s, room, 2, 2);
   for (const k of ["web", "web", "gpu"] as const) addServer(s, room, 2, 2, k);
-  placeClim(s, room, 4, 2);
+  placeClim(s, room, 9, 2);
   room.clims[0]!.removedKw = 3.5;
   const sum = roomSummary(s, room);
   expect(sum.racks).toBe(1);

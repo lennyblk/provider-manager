@@ -6,40 +6,49 @@ export interface Camera {
   zoom: number;
 }
 
-export const TILE = 40;
-const MIN_ZOOM = 0.4;
-const MAX_ZOOM = 3;
+// Pixels between two floor dots at zoom 1.
+export const DOT = 20;
+const MIN_ZOOM = 0.25;
+const MAX_ZOOM = 2.5;
 const MARGIN = 40;
+const KEEP = 80; // pixels of the room that always stay on screen
 
-// Fits the room plus the network entry drawn one tile outside the left wall.
 export function fitCamera(viewW: number, viewH: number, room: Room): Camera {
-  const cols = room.w + 1;
-  const zoom = clampZoom(Math.min((viewW - 2 * MARGIN) / (cols * TILE), (viewH - 2 * MARGIN) / (room.h * TILE)));
-  const contentW = cols * TILE * zoom;
-  const contentH = room.h * TILE * zoom;
+  const zoom = clampZoom(Math.min((viewW - 2 * MARGIN) / (room.w * DOT), (viewH - 2 * MARGIN) / (room.h * DOT)));
   return {
-    x: (viewW - contentW) / 2 + TILE * zoom,
-    y: (viewH - contentH) / 2,
+    x: (viewW - room.w * DOT * zoom) / 2,
+    y: (viewH - room.h * DOT * zoom) / 2,
     zoom,
   };
 }
 
-// Keeps at least two tiles of the room on screen on each axis, so the player
-// can never drag it out of sight.
+// First view of a game: close enough to read a rack, showing the network box on
+// the left; the whole room when it already fits at that zoom.
+export const START_ZOOM = 0.9;
+export function startCamera(viewW: number, viewH: number, room: Room): Camera {
+  const fit = fitCamera(viewW, viewH, room);
+  if (fit.zoom >= START_ZOOM) return fit;
+  const zoom = START_ZOOM;
+  const netMid = (room.net.y + room.net.h / 2) * DOT * zoom;
+  return clampCamera({ x: MARGIN, y: viewH / 2 - netMid, zoom }, viewW, viewH, room);
+}
+
+// Keeps part of the room on screen on each axis, so the player can never drag it out of sight.
 export function clampCamera(cam: Camera, viewW: number, viewH: number, room: Room): Camera {
-  const ts = TILE * cam.zoom;
-  const keep = 2 * ts;
-  const x = Math.min(viewW - keep, Math.max(keep - room.w * ts, cam.x));
-  const y = Math.min(viewH - keep, Math.max(keep - room.h * ts, cam.y));
+  const ds = DOT * cam.zoom;
+  const x = Math.min(viewW - KEEP, Math.max(KEEP - room.w * ds, cam.x));
+  const y = Math.min(viewH - KEEP, Math.max(KEEP - room.h * ds, cam.y));
   return x === cam.x && y === cam.y ? cam : { x, y, zoom: cam.zoom };
 }
 
-export function toScreen(cam: Camera, tx: number, ty: number): [number, number] {
-  return [cam.x + tx * TILE * cam.zoom, cam.y + ty * TILE * cam.zoom];
+// Floor position (in dots) to screen pixels.
+export function toScreen(cam: Camera, wx: number, wy: number): [number, number] {
+  return [cam.x + wx * DOT * cam.zoom, cam.y + wy * DOT * cam.zoom];
 }
 
-export function toTile(cam: Camera, sx: number, sy: number): [number, number] {
-  return [Math.floor((sx - cam.x) / (TILE * cam.zoom)), Math.floor((sy - cam.y) / (TILE * cam.zoom))];
+// Screen pixels to floor position, in dots (fractional).
+export function toWorld(cam: Camera, sx: number, sy: number): [number, number] {
+  return [(sx - cam.x) / (DOT * cam.zoom), (sy - cam.y) / (DOT * cam.zoom)];
 }
 
 export function zoomAt(cam: Camera, sx: number, sy: number, factor: number): Camera {

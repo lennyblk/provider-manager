@@ -24,8 +24,8 @@ test("the hover card of a placed rack shows what it really draws and heats", () 
   expect(item.kw).toBeCloseTo(6.75);
   expect(item.heatKw).toBeCloseTo(6.75);
   expect(item.u).toBe(9);
-  placeClim(s, room, 3, 3);
-  expect(placedItem(objectAt(room, 3, 3)!)).toMatchObject({ id: "clim", kw: 5, coolKw: 20 });
+  placeClim(s, room, 10, 3);
+  expect(placedItem(objectAt(room, 10, 3)!)).toMatchObject({ id: "clim", kw: 5, coolKw: 20 });
 });
 
 test("a hot-rack log line names the rack by its number, without the 42U of the item name", () => {

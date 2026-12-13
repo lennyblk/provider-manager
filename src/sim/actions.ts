@@ -1,5 +1,6 @@
 import { CONFIG } from "../data/config";
 import { CLIM, GRID_UPGRADE, RACK, SERVERS, type ServerKind } from "../data/equipment";
+import { climRect, contains, overlaps, rackRect, type Rect } from "./geometry";
 import { canDraw, rackU } from "./power";
 import type { Clim, GameState, Rack, Refusal, Room } from "./state";
 
@@ -9,42 +10,47 @@ export type Placed = { kind: "rack"; rack: Rack } | { kind: "clim"; clim: Clim }
 
 const refused = (reason: Refusal): ActionResult => ({ ok: false, reason });
 
-function inside(room: Room, x: number, y: number): boolean {
-  return Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < room.w && y < room.h;
+function inside(room: Room, a: Rect): boolean {
+  return Number.isInteger(a.x) && Number.isInteger(a.y) && a.x >= 0 && a.y >= 0 && a.x + a.w <= room.w && a.y + a.h <= room.h;
 }
 
-export function objectAt(room: Room, x: number, y: number): Placed | null {
-  const rack = room.racks.find((r) => r.x === x && r.y === y);
+function taken(room: Room, a: Rect): boolean {
+  return overlaps(a, room.net) || room.racks.some((r) => overlaps(a, rackRect(r))) || room.clims.some((c) => overlaps(a, climRect(c)));
+}
+
+// The equipment covering a point of the floor (px, py in dots, may be fractional).
+export function objectAt(room: Room, px: number, py: number): Placed | null {
+  const rack = room.racks.find((r) => contains(rackRect(r), px, py));
   if (rack) return { kind: "rack", rack };
-  const clim = room.clims.find((c) => c.x === x && c.y === y);
+  const clim = room.clims.find((c) => contains(climRect(c), px, py));
   if (clim) return { kind: "clim", clim };
   return null;
 }
 
-// Common checks for anything that takes a whole tile.
-function checkTile(state: GameState, room: Room, x: number, y: number, kw: number, price: number): Refusal | null {
-  if (!inside(room, x, y)) return "outside";
-  if (objectAt(room, x, y)) return "occupied";
+// Common checks for anything that takes floor space; x, y is its top-left dot.
+function checkArea(state: GameState, room: Room, a: Rect, kw: number, price: number): Refusal | null {
+  if (!inside(room, a)) return "outside";
+  if (taken(room, a)) return "occupied";
   if (!canDraw(state.site, kw)) return "power";
   if (state.cash < price) return "cash";
   return null;
 }
 
 export function checkPlaceRack(state: GameState, room: Room, x: number, y: number): Refusal | null {
-  return checkTile(state, room, x, y, 0, RACK.price);
+  return checkArea(state, room, { x, y, w: RACK.w, h: RACK.h }, 0, RACK.price);
 }
 
 export function placeRack(state: GameState, room: Room, x: number, y: number): ActionResult {
   const no = checkPlaceRack(state, room, x, y);
   if (no) return refused(no);
   const id = state.nextId++;
-  room.racks.push({ id, x, y, servers: [], hot: false });
+  room.racks.push({ id, no: room.nextRackNo++, x, y, servers: [], hot: false });
   state.cash -= RACK.price;
   return { ok: true, id };
 }
 
 export function checkPlaceClim(state: GameState, room: Room, x: number, y: number): Refusal | null {
-  return checkTile(state, room, x, y, CLIM.kw, CLIM.price);
+  return checkArea(state, room, { x, y, w: CLIM.w, h: CLIM.h }, CLIM.kw, CLIM.price);
 }
 
 export function placeClim(state: GameState, room: Room, x: number, y: number): ActionResult {
@@ -56,9 +62,10 @@ export function placeClim(state: GameState, room: Room, x: number, y: number): A
   return { ok: true, id };
 }
 
-export function checkAddServer(state: GameState, room: Room, x: number, y: number, kind: ServerKind): Refusal | null {
-  if (!inside(room, x, y)) return "outside";
-  const at = objectAt(room, x, y);
+// A server goes into the rack under the point (px, py).
+export function checkAddServer(state: GameState, room: Room, px: number, py: number, kind: ServerKind): Refusal | null {
+  if (px < 0 || py < 0 || px >= room.w || py >= room.h) return "outside";
+  const at = objectAt(room, px, py);
   if (!at || at.kind !== "rack") return "no-rack";
   const spec = SERVERS[kind];
   if (rackU(at.rack) + spec.u > RACK.u) return "rack-full";

@@ -1,12 +1,16 @@
 import { CLIM, RACK, SERVERS, type ServerKind } from "../data/equipment";
-import type { Refusal } from "../sim/actions";
-import { isThrottled } from "../sim/heat";
+import { fmtKw, fmtTemp, t } from "../i18n";
+import { objectAt, type Refusal } from "../sim/actions";
+import { climRect, rackRect, type Rect } from "../sim/geometry";
+import { isThrottled, rackTemp } from "../sim/heat";
+import { rackKw, rackU } from "../sim/power";
 import type { Clim, Rack, Room } from "../sim/state";
-import type { Tool } from "../ui/tool";
-import { TILE, toScreen, type Camera } from "./camera";
-import { PALETTE as P } from "./palette";
+import { toolOrigin, type Tool } from "../ui/tool";
+import { DOT, toScreen, type Camera } from "./camera";
+import { FONT, PALETTE as P } from "./palette";
+import { fitText, roundRect } from "./shapes";
 
-const SERVER_COLOR: Record<ServerKind, string> = { web: P.txt, storage: P.dim, gpu: P.cold };
+export const SERVER_COLOR: Record<ServerKind, string> = { web: P.web, storage: P.storage, gpu: P.gpu };
 
 // Each server as a slice of the rack's height (0 = bottom, 1 = top), sized by its U.
 export function serverBands(rack: Rack): { kind: ServerKind; from: number; to: number }[] {
@@ -18,72 +22,159 @@ export function serverBands(rack: Rack): { kind: ServerKind; from: number; to: n
   });
 }
 
-function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Camera): void {
-  const ts = TILE * cam.zoom;
-  const [sx, sy] = toScreen(cam, rack.x, rack.y);
-  const x = sx + ts * 0.2, w = ts * 0.6;
-  const y = sy + ts * 0.08, h = ts * 0.84;
-  ctx.fillStyle = P.bg;
-  ctx.fillRect(x, y, w, h);
-  const inner = h - 4;
-  for (const b of serverBands(rack)) {
-    const top = y + 2 + inner * (1 - b.to);
-    const height = Math.max(1, inner * (b.to - b.from) - (ts > 30 ? 1 : 0));
-    ctx.fillStyle = SERVER_COLOR[b.kind];
-    ctx.fillRect(x + 2, top, w - 4, height);
+// Screen box of a footprint, inset a little so neighbours never touch visually.
+function box(cam: Camera, r: Rect, inset: number): [number, number, number, number] {
+  const ds = DOT * cam.zoom;
+  const [sx, sy] = toScreen(cam, r.x, r.y);
+  const p = inset * ds;
+  return [sx + p, sy + p, r.w * ds - 2 * p, r.h * ds - 2 * p];
+}
+
+function fontPx(cam: Camera): number {
+  return Math.round(11 * Math.min(1.3, cam.zoom * 1.1));
+}
+
+function setFont(ctx: CanvasRenderingContext2D, px: number): void {
+  ctx.font = `${px}px ${FONT}`;
+  ctx.textBaseline = "middle";
+}
+
+// A line with a label on the left and a value on the right. The label falls
+// back to shorter forms, then the value is dropped, so they never overlap.
+function pair(
+  ctx: CanvasRenderingContext2D, left: number, right: number, y: number,
+  labels: string[], labelColor: string, value: string, valueColor: string,
+): void {
+  const room = right - left;
+  const gap = 6;
+  const vw = ctx.measureText(value).width;
+  let label = labels.find((l) => ctx.measureText(l).width + gap + vw <= room);
+  let showValue = true;
+  if (label === undefined) {
+    showValue = false;
+    label = labels.find((l) => ctx.measureText(l).width <= room);
   }
-  ctx.strokeStyle = isThrottled(room, rack) ? P.alert : P.line2;
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(x, y, w, h);
+  if (label !== undefined) {
+    ctx.fillStyle = labelColor;
+    ctx.fillText(label, left, y);
+  }
+  if (showValue) {
+    ctx.fillStyle = valueColor;
+    ctx.textAlign = "right";
+    ctx.fillText(value, right, y);
+    ctx.textAlign = "left";
+  }
 }
 
-function climCenter(c: Clim, cam: Camera): [number, number] {
-  const [sx, sy] = toScreen(cam, c.x, c.y);
-  const ts = TILE * cam.zoom;
-  return [sx + ts / 2, sy + ts / 2];
-}
+function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Camera, state: "none" | "hover" | "selected"): void {
+  const ds = DOT * cam.zoom;
+  const [x, y, w, h] = box(cam, rackRect(rack), 0.25);
+  const hot = isThrottled(room, rack);
+  const fs = fontPx(cam);
+  const text = fs >= 8;
+  const pad = Math.max(2, ds * 0.35);
 
-function drawClim(ctx: CanvasRenderingContext2D, c: Clim, cam: Camera): void {
-  const ts = TILE * cam.zoom;
-  const [sx, sy] = toScreen(cam, c.x, c.y);
-  const [cx, cy] = climCenter(c, cam);
-  ctx.fillStyle = P.bg;
-  ctx.fillRect(sx + ts * 0.12, sy + ts * 0.12, ts * 0.76, ts * 0.76);
-  ctx.strokeStyle = P.cold;
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(sx + ts * 0.12, sy + ts * 0.12, ts * 0.76, ts * 0.76);
-  ctx.beginPath();
-  ctx.arc(cx, cy, ts * 0.27, 0, Math.PI * 2);
+  roundRect(ctx, x, y, w, h, 6 * cam.zoom);
+  ctx.fillStyle = P.panel;
+  ctx.fill();
+  ctx.strokeStyle = state === "selected" ? P.hi : hot ? P.alert : state === "hover" ? P.txt : P.line2;
+  ctx.lineWidth = state === "selected" ? 2 : 1;
   ctx.stroke();
-  ctx.lineWidth = Math.max(1.5, ts * 0.06);
+
+  const head = text ? fs + pad : pad * 0.5;
+  const foot = text ? fs + pad : pad * 0.5;
+  if (text) {
+    setFont(ctx, fs);
+    const temp = rackTemp(room, rack);
+    pair(ctx, x + pad, x + w - pad, y + pad / 2 + fs / 2,
+      [t("log.rack").replace("{n}", String(rack.no)), `n°${rack.no}`], P.hi,
+      fmtTemp(temp), hot ? P.alert : P.heat);
+    pair(ctx, x + pad, x + w - pad, y + h - pad / 2 - fs / 2,
+      [`${rackU(rack)}/${RACK.u}U`, `${rackU(rack)}U`], P.dim,
+      fmtKw(rackKw(rack)), hot ? P.alert : P.dim);
+  }
+
+  // the slots: an empty well with each server as a coloured band, bottom up
+  const sx = x + pad, sy = y + head, sw = w - 2 * pad, sh = h - head - foot;
+  roundRect(ctx, sx, sy, sw, sh, 3 * cam.zoom);
+  ctx.fillStyle = P.bg;
+  ctx.fill();
+  ctx.strokeStyle = P.line;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  const inner = sh - 4;
+  const gap = inner / RACK.u > 3 ? 1 : 0;
+  for (const b of serverBands(rack)) {
+    const top = sy + 2 + inner * (1 - b.to);
+    const bh = Math.max(1, inner * (b.to - b.from) - gap);
+    ctx.fillStyle = SERVER_COLOR[b.kind];
+    ctx.fillRect(sx + 2, top, sw - 4, bh);
+    if (text && bh >= fs + 2) {
+      ctx.fillStyle = P.bg;
+      setFont(ctx, fs);
+      fitText(ctx, t(`short.${b.kind}`), sx + 2 + pad * 0.6, top + bh / 2, sw - 4 - pad);
+    }
+  }
+}
+
+function climCenter(cam: Camera, c: Rect): [number, number] {
+  return toScreen(cam, c.x + c.w / 2, c.y + c.h / 2);
+}
+
+function drawClim(ctx: CanvasRenderingContext2D, c: Clim, cam: Camera, state: "none" | "hover" | "selected"): void {
+  const ds = DOT * cam.zoom;
+  const [x, y, w, h] = box(cam, climRect(c), 0.15);
+  roundRect(ctx, x, y, w, h, 6 * cam.zoom);
+  ctx.fillStyle = P.panel;
+  ctx.fill();
+  ctx.strokeStyle = state === "selected" ? P.hi : P.cold;
+  ctx.lineWidth = state === "selected" ? 2 : 1;
+  ctx.stroke();
+
+  const fs = fontPx(cam);
+  const text = fs >= 8;
+  const cx = x + w / 2;
+  const cy = text ? y + h * 0.4 : y + h / 2;
+  const r = Math.min(w, h) * (text ? 0.26 : 0.32);
+  ctx.strokeStyle = P.cold;
+  ctx.lineWidth = Math.max(1, cam.zoom * 1.5);
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+  // three curved blades
   ctx.beginPath();
   for (let i = 0; i < 3; i++) {
     const a = -Math.PI / 2 + (i * 2 * Math.PI) / 3;
     ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(a) * ts * 0.22, cy + Math.sin(a) * ts * 0.22);
+    ctx.quadraticCurveTo(
+      cx + Math.cos(a + 0.6) * r * 0.7, cy + Math.sin(a + 0.6) * r * 0.7,
+      cx + Math.cos(a) * r * 0.85, cy + Math.sin(a) * r * 0.85,
+    );
   }
   ctx.stroke();
+  if (text) {
+    setFont(ctx, Math.max(8, fs - 1));
+    ctx.fillStyle = P.cold;
+    ctx.textAlign = "center";
+    fitText(ctx, `${Math.round(c.removedKw)}/${CLIM.coolKw} kW`, cx, y + h - ds * 0.45, w - 4);
+    ctx.textAlign = "left";
+  }
 }
 
-function drawRange(ctx: CanvasRenderingContext2D, cx: number, cy: number, cam: Camera): void {
+function drawRange(ctx: CanvasRenderingContext2D, cam: Camera, c: Rect): void {
+  const [cx, cy] = climCenter(cam, c);
   ctx.strokeStyle = P.cold;
+  ctx.globalAlpha = 0.7;
   ctx.lineWidth = 1;
   ctx.setLineDash([4, 4]);
   ctx.beginPath();
-  ctx.arc(cx, cy, CLIM.range * TILE * cam.zoom, 0, Math.PI * 2);
+  ctx.arc(cx, cy, CLIM.range * DOT * cam.zoom, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
 }
 
-function outline(ctx: CanvasRenderingContext2D, cam: Camera, x: number, y: number, color: string): void {
-  const ts = TILE * cam.zoom;
-  const [sx, sy] = toScreen(cam, x, y);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(sx + 1, sy + 1, ts - 2, ts - 2);
-}
-
-// hoverId: equipment under the pointer, whose clim range is shown like the selection's.
+// hoverId: equipment under the pointer, outlined and with its clim range shown like the selection's.
 export function drawEquipment(
   ctx: CanvasRenderingContext2D,
   room: Room,
@@ -91,31 +182,44 @@ export function drawEquipment(
   selectedId: number | null,
   hoverId: number | null = null,
 ): void {
-  for (const r of room.racks) drawRack(ctx, room, r, cam);
-  for (const c of room.clims) drawClim(ctx, c, cam);
+  const stateOf = (id: number) => (id === selectedId ? "selected" : id === hoverId ? "hover" : "none");
+  for (const r of room.racks) drawRack(ctx, room, r, cam, stateOf(r.id));
+  for (const c of room.clims) drawClim(ctx, c, cam, stateOf(c.id));
   for (const c of room.clims) {
-    if (c.id === selectedId || c.id === hoverId) drawRange(ctx, ...climCenter(c, cam), cam);
+    if (c.id === selectedId || c.id === hoverId) drawRange(ctx, cam, climRect(c));
   }
-  const sel = room.racks.find((r) => r.id === selectedId) ?? room.clims.find((c) => c.id === selectedId);
-  if (sel) outline(ctx, cam, sel.x, sel.y, P.hi);
 }
 
-// Where the current build tool would place, cold when allowed, alert when refused.
+// Where the current build tool would act for a pointer at (px, py) in dots:
+// the footprint to place, or the rack that would take the server.
+// Cold when allowed, alert when refused.
 export function drawGhost(
   ctx: CanvasRenderingContext2D,
   room: Room,
   cam: Camera,
   tool: Tool,
-  x: number,
-  y: number,
+  px: number,
+  py: number,
   refusal: Refusal | null,
 ): void {
   if (tool.kind !== "build" || refusal === "outside") return;
-  if (x < 0 || y < 0 || x >= room.w || y >= room.h) return;
-  outline(ctx, cam, x, y, refusal === null ? P.cold : P.alert);
-  if (tool.item === "clim") {
-    const ts = TILE * cam.zoom;
-    const [sx, sy] = toScreen(cam, x, y);
-    drawRange(ctx, sx + ts / 2, sy + ts / 2, cam);
+  const color = refusal === null ? P.cold : P.alert;
+  let area: Rect | null = null;
+  if (tool.item === "rack" || tool.item === "clim") {
+    const [x, y] = toolOrigin(tool, px, py);
+    const size = tool.item === "rack" ? RACK : CLIM;
+    area = { x, y, w: size.w, h: size.h };
+  } else {
+    const at = objectAt(room, px, py);
+    if (at?.kind === "rack") area = rackRect(at.rack);
   }
+  if (!area) return;
+  const [x, y, w, h] = box(cam, area, 0.15);
+  roundRect(ctx, x, y, w, h, 6 * cam.zoom);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (tool.item === "clim") drawRange(ctx, cam, area);
 }

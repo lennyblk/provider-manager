@@ -7,6 +7,9 @@
   --hi: #e6e8eb;
   --dim: #6b7079;
   --cold: #6fb5a8;
+  --web: #6f9fe0;
+  --storage: #a397e8;
+  --gpu: #d987b4;
   --heat: #d9a648;
   --alert: #e0574f;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -152,7 +155,17 @@ h2 { margin: 0 0 6px; font: inherit; }
 .uview { margin-top: 8px; border: 1px solid var(--line2); }
 .uline { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 3px 6px; border-bottom: 1px solid var(--line); }
 .uline:last-child { border-bottom: none; }
-.uline.gpu .uname { color: var(--cold); }
+.uline { border-left: 3px solid transparent; }
+.uline.web { border-left-color: var(--web); }
+.uline.storage { border-left-color: var(--storage); }
+.uline.gpu { border-left-color: var(--gpu); }
+.uline.web .uname { color: var(--web); }
+.uline.storage .uname { color: var(--storage); }
+.uline.gpu .uname { color: var(--gpu); }
+.icon.web { color: var(--web); }
+.icon.storage { color: var(--storage); }
+.icon.gpu { color: var(--gpu); }
+.icon.clim { color: var(--cold); }
 .uline.free { color: var(--dim); }
 .ulabel { min-width: 52px; }
 .usub { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
@@ -167,3 +180,6 @@ h2 { margin: 0 0 6px; font: inherit; }
 .uline .remove:hover { border-color: var(--heat); color: var(--heat); }
 .logline { display: flex; gap: 8px; padding: 2px 0; }
 .logline > :first-child { flex: none; }
+.row .web { color: var(--web); }
+.row .storage { color: var(--storage); }
+.row .gpu { color: var(--gpu); }

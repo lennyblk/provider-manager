@@ -4,7 +4,7 @@ import type { Rack } from "../../src/sim/state";
 
 test("server bands stack from the bottom, height proportional to U", () => {
   const rack: Rack = {
-    id: 1, x: 0, y: 0, hot: false,
+    id: 1, no: 1, x: 0, y: 0, hot: false,
     servers: [
       { id: 2, kind: "web", contractId: null },
       { id: 3, kind: "storage", contractId: null },
@@ -20,5 +20,5 @@ test("server bands stack from the bottom, height proportional to U", () => {
 });
 
 test("an empty rack has no bands", () => {
-  expect(serverBands({ id: 1, x: 0, y: 0, hot: false, servers: [] })).toEqual([]);
+  expect(serverBands({ id: 1, no: 1, x: 0, y: 0, hot: false, servers: [] })).toEqual([]);
 });

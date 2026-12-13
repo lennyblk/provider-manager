@@ -42,7 +42,7 @@ export function mountToolbar(
     for (const item of CATALOG.filter((i) => i.category === cat)) {
       const b = el("button", "item");
       b.type = "button";
-      const icon = el("span", "icon");
+      const icon = el("span", `icon ${item.id}`);
       icon.innerHTML = ICONS[item.icon];
       const text = el("span", "text");
       const facts = [fmtEur(item.price)];

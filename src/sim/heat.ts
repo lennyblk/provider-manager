@@ -1,16 +1,39 @@
 import { CONFIG } from "../data/config";
 import { CLIM } from "../data/equipment";
+import { climRect, rackRect, type Rect } from "./geometry";
 import { rackKw } from "./power";
 import type { Clim, Rack, Room } from "./state";
 
 const H = CONFIG.heat;
+const C = CONFIG.heatCell;
 
-export function tileTemp(room: Room, x: number, y: number): number {
-  return room.temp[y * room.w + x]!;
+export function cellTemp(room: Room, cx: number, cy: number): number {
+  return room.temp[cy * room.cw + cx]!;
 }
 
+// Heat cells under an area of the floor, as an inclusive range.
+function cellSpan(room: Room, r: Rect): [number, number, number, number] {
+  return [
+    Math.max(0, Math.floor(r.x / C)),
+    Math.min(room.cw - 1, Math.ceil((r.x + r.w) / C) - 1),
+    Math.max(0, Math.floor(r.y / C)),
+    Math.min(room.ch - 1, Math.ceil((r.y + r.h) / C) - 1),
+  ];
+}
+
+// Mean temperature of the cells under an area.
+export function areaTemp(room: Room, r: Rect): number {
+  const [x0, x1, y0, y1] = cellSpan(room, r);
+  let sum = 0;
+  let n = 0;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { sum += room.temp[y * room.cw + x]!; n++; }
+  return n ? sum / n : H.ambient;
+}
+
+export const rackTemp = (room: Room, rack: Rack): number => areaTemp(room, rackRect(rack));
+
 export function isThrottled(room: Room, rack: Rack): boolean {
-  return tileTemp(room, rack.x, rack.y) > H.throttleC;
+  return rackTemp(room, rack) > H.throttleC;
 }
 
 export function airTemp(room: Room): number {
@@ -19,11 +42,11 @@ export function airTemp(room: Room): number {
   return sum / room.temp.length;
 }
 
-// One game minute of heat: diffusion and leak to ambient, racks inject their
-// power, then each clim pulls heat from tiles in range, nearer tiles harder,
-// never more than its capacity. Writes into room.scratch, then copies back.
+// One game minute of heat: diffusion and leak to ambient, racks spread their
+// power over the cells they stand on, then each clim pulls heat from cells in
+// range, nearer cells harder, never more than its capacity.
 export function stepHeat(room: Room): void {
-  const { w, h, temp: T, scratch: N } = room;
+  const { cw: w, ch: h, temp: T, scratch: N } = room;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
@@ -37,34 +60,37 @@ export function stepHeat(room: Room): void {
       N[i] = t + H.diff * (sum / n - t) - H.leak * (t - H.ambient);
     }
   }
-  for (const r of room.racks) N[r.y * w + r.x]! += rackKw(r) * H.src;
+  for (const r of room.racks) {
+    const [x0, x1, y0, y1] = cellSpan(room, rackRect(r));
+    const each = (rackKw(r) * H.src) / ((x1 - x0 + 1) * (y1 - y0 + 1));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) N[y * w + x]! += each;
+  }
   for (const c of room.clims) cool(room, c);
   T.set(N);
 }
 
 function cool(room: Room, c: Clim): void {
-  const { w, h, scratch: N } = room;
-  const reach = Math.floor(CLIM.range);
-  const x0 = Math.max(0, c.x - reach), x1 = Math.min(w - 1, c.x + reach);
-  const y0 = Math.max(0, c.y - reach), y1 = Math.min(h - 1, c.y + reach);
+  const { cw: w, ch: h, scratch: N } = room;
+  const r = climRect(c);
+  const cx = (r.x + r.w / 2) / C - 0.5; // centre in cell coordinates
+  const cy = (r.y + r.h / 2) / C - 0.5;
+  const range = CLIM.range / C;
+  const x0 = Math.max(0, Math.ceil(cx - range)), x1 = Math.min(w - 1, Math.floor(cx + range));
+  const y0 = Math.max(0, Math.ceil(cy - range)), y1 = Math.min(h - 1, Math.floor(cy + range));
   let total = 0;
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) total += want(N, w, c, x, y);
-  }
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) total += want(N, w, cx, cy, range, x, y);
   if (total <= 0) {
     c.removedKw = 0;
     return;
   }
   const k = Math.min(1, (CLIM.coolKw * H.src) / total);
   c.removedKw = (total * k) / H.src;
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) N[y * w + x]! -= want(N, w, c, x, y) * k;
-  }
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) N[y * w + x]! -= want(N, w, cx, cy, range, x, y) * k;
 }
 
-function want(N: Float32Array, w: number, c: Clim, x: number, y: number): number {
-  const d = Math.hypot(x - c.x, y - c.y);
-  if (d > CLIM.range) return 0;
-  const weight = 1 - d / (CLIM.range + 1);
+function want(N: Float32Array, w: number, cx: number, cy: number, range: number, x: number, y: number): number {
+  const d = Math.hypot(x - cx, y - cy);
+  if (d > range) return 0;
+  const weight = 1 - d / (range + 1);
   return Math.max(0, (N[y * w + x]! - H.climTarget) * H.pull * weight);
 }

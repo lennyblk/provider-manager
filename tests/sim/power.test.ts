@@ -5,15 +5,15 @@ import type { ServerKind } from "../../src/data/equipment";
 
 let id = 1000;
 const srv = (kind: ServerKind): Server => ({ id: id++, kind, contractId: null });
-const rack = (x: number, y: number, kinds: ServerKind[]): Rack => ({ id: id++, x, y, servers: kinds.map(srv), hot: false });
+const rack = (x: number, y: number, kinds: ServerKind[]): Rack => ({ id: id++, no: 1, x, y, servers: kinds.map(srv), hot: false });
 
 test("a new game starts with one empty room and the design's values", () => {
   const s = createGameState();
   expect(s.site.rooms).toHaveLength(1);
   const room = s.site.rooms[0]!;
-  expect([room.w, room.h]).toEqual([20, 12]);
-  expect(room.entry).toEqual({ x: 0, y: 6 });
-  expect(room.temp).toHaveLength(240);
+  expect([room.w, room.h]).toEqual([96, 54]);
+  expect(room.net).toEqual({ x: 0, y: 24, w: 4, h: 6 });
+  expect(room.temp).toHaveLength(48 * 27);
   expect([...room.temp].every((v) => v === 24)).toBe(true);
   expect(room.racks).toEqual([]);
   expect(room.clims).toEqual([]);

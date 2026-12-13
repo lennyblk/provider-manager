@@ -9,9 +9,12 @@ export const fr = {
   "top.air": "air",
   "top.reputation": "réputation",
   "room.entry": "réseau",
+  "short.web": "web",
+  "short.storage": "stockage",
+  "short.gpu": "calcul",
   "item.rack.name": "baie 42U",
   "item.rack.role": "armoire qui reçoit les serveurs.",
-  "item.rack.desc": "dans un vrai datacenter, la baie est l'armoire standard de 42 unités (U) où l'on visse les serveurs, avec son alimentation et son câblage. ici, elle occupe une case et accueille jusqu'à 42U de serveurs ; toute la chaleur de ses serveurs sort sur sa case.",
+  "item.rack.desc": "dans un vrai datacenter, la baie est l'armoire standard de 42 unités (U) où l'on visse les serveurs, avec son alimentation et son câblage. ici, elle se pose où l'on veut sur le sol et accueille jusqu'à 42U de serveurs ; toute la chaleur de ses serveurs sort à son emplacement.",
   "item.web.name": "serveur web",
   "item.web.role": "sert les sites et applications des clients web.",
   "item.web.desc": "serveur 1U peu gourmand, fait pour répondre à beaucoup de petites requêtes (sites, api). ici, il sert les clients web ; on en met beaucoup par baie sans trop chauffer.",
@@ -34,7 +37,7 @@ export const fr = {
   "tool.select": "sélection (échap)",
   "tool.demolish": "démolir (rembourse 50 %)",
   "refuse.outside": "hors de la salle",
-  "refuse.occupied": "case occupée",
+  "refuse.occupied": "emplacement occupé",
   "refuse.cash": "solde insuffisant",
   "refuse.power": "puissance insuffisante",
   "refuse.no-rack": "il faut une baie pour poser un serveur",
@@ -68,7 +71,7 @@ export const fr = {
   "room.clims": "clims",
   "room.cooling": "froid",
   "unit.perHour": "/h",
-  "unit.tiles": "cases",
+  "unit.dots": "points",
 } as const;
 
 export type Key = keyof typeof fr;

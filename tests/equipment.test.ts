@@ -8,19 +8,21 @@ test("equipment matches the design table", () => {
     storage: { u: 2, kw: 0.6, price: 1900 },
     gpu: { u: 4, kw: 3.2, price: 6500 },
   });
-  expect(RACK).toEqual({ u: 42, price: 800 });
-  expect(CLIM).toEqual({ kw: 5, coolKw: 20, range: 4.5, price: 4000 });
+  expect(RACK).toEqual({ u: 42, price: 800, w: 6, h: 11 });
+  expect(CLIM).toEqual({ kw: 5, coolKw: 20, range: 12, price: 4000, w: 3, h: 3 });
   expect(GRID_UPGRADE).toEqual({ addKw: 24, price: 6000 });
 });
 
 test("config holds the design's starting values", () => {
-  expect(CONFIG.grid).toEqual({ w: 20, h: 12 });
+  expect(CONFIG.room).toEqual({ w: 96, h: 54 });
+  expect(CONFIG.heatCell).toBe(2);
+  expect(CONFIG.network).toEqual({ w: 4, h: 6 });
   expect(CONFIG.startCapKw).toBe(48);
   expect(CONFIG.startCash).toBe(25000);
   expect(CONFIG.startReputation).toBe(50);
   expect(CONFIG.kwhPrice).toBe(0.18);
   expect(CONFIG.speeds).toEqual([0, 1, 4, 16]);
-  expect(CONFIG.heat).toEqual({ ambient: 24, start: 24, src: 0.25, diff: 0.12, leak: 0.003, pull: 0.3, climTarget: 18, throttleC: 35 });
+  expect(CONFIG.heat).toEqual({ ambient: 24, start: 24, src: 0.9, diff: 0.12, leak: 0.003, pull: 0.3, climTarget: 18, throttleC: 35 });
 });
 
 test("display thresholds and timing live in config", () => {

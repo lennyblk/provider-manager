@@ -5,7 +5,7 @@ import { step } from "../../src/sim/step";
 test("one game hour advances the clock and bills electricity", () => {
   const s = createGameState();
   s.site.rooms[0]!.racks.push({
-    id: 99, x: 5, y: 5,
+    id: 99, no: 1, x: 10, y: 10,
     servers: [1, 2, 3].map((id) => ({ id, kind: "web" as const, contractId: null })),
     hot: false,
   });
@@ -17,7 +17,7 @@ test("one game hour advances the clock and bills electricity", () => {
 test("a step heats the room", () => {
   const s = createGameState();
   const room = s.site.rooms[0]!;
-  room.racks.push({ id: 99, x: 5, y: 5, servers: [{ id: 1, kind: "gpu", contractId: null }], hot: false });
+  room.racks.push({ id: 99, no: 1, x: 10, y: 10, servers: [{ id: 1, kind: "gpu", contractId: null }], hot: false });
   step(s);
-  expect(room.temp[5 * room.w + 5]).toBeGreaterThan(24);
+  expect(room.temp[5 * room.cw + 5]).toBeGreaterThan(24);
 });

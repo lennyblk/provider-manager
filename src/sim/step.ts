@@ -13,7 +13,7 @@ export function step(state: GameState): void {
       const hot = isThrottled(room, rack);
       if (hot !== rack.hot) {
         rack.hot = hot;
-        pushLog(state, hot ? "rack-hot" : "rack-ok", rack.id);
+        pushLog(state, hot ? "rack-hot" : "rack-ok", rack.no);
       }
     }
   }
