@@ -4,8 +4,9 @@ import { advanceClock } from "./loop";
 import { clampCamera, pan, startCamera, toWorld, zoomAt, type Camera } from "./render/camera";
 import { drawEquipment, drawGhost } from "./render/equipment";
 import { PALETTE } from "./render/palette";
-import { drawRoom } from "./render/room";
-import { buyGridUpgrade, objectAt, removeServer } from "./sim/actions";
+import { drawFixtureGhost, drawRoom } from "./render/room";
+import { buyGridUpgrade, checkMoveFixture, fixtureAt, moveFixture, objectAt, removeServer, type Fixture } from "./sim/actions";
+import { usedKw } from "./sim/power";
 import { pushLog } from "./sim/log";
 import { createGameState } from "./sim/state";
 import { step } from "./sim/step";
@@ -25,6 +26,12 @@ let tool: Tool = { kind: "select" };
 let selectedId: number | null = null;
 let hover: { x: number; y: number; sx: number; sy: number } | null = null;
 let acc = 0;
+// A fixture being dragged with the select tool, and where the pointer grabbed it.
+let moving: { which: Fixture; dx: number; dy: number } | null = null;
+// Grid upgrade feedback: the cabinet lights up for a moment when capacity grows.
+const FLASH_MS = 1500;
+let lastCap = state.site.capKw;
+let flashAt = -Infinity;
 
 const canvas = document.getElementById("room") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
@@ -108,6 +115,11 @@ canvas.addEventListener("mousedown", (e) => {
   }
   if (e.button !== 0) return;
   const [x, y] = pointAt(e);
+  const fixture = tool.kind === "select" ? fixtureAt(room, x, y) : null;
+  if (fixture) {
+    moving = { which: fixture, dx: x - room[fixture].x, dy: y - room[fixture].y };
+    return;
+  }
   const out = applyTool(state, room, tool, x, y);
   if (out.type === "select") {
     selectedId = out.target ? (out.target.kind === "rack" ? out.target.rack.id : out.target.clim.id) : null;
@@ -120,6 +132,7 @@ canvas.addEventListener("mousedown", (e) => {
 canvas.addEventListener("mousemove", (e) => {
   const [x, y] = pointAt(e);
   hover = { x, y, sx: e.clientX, sy: e.clientY };
+  canvas.style.cursor = moving ? "grabbing" : tool.kind === "select" && fixtureAt(room, x, y) ? "grab" : "";
   updateHoverTip();
 });
 canvas.addEventListener("mouseleave", () => {
@@ -132,7 +145,15 @@ window.addEventListener("mousemove", (e) => {
   drag = { x: e.clientX, y: e.clientY };
   userMoved = true;
 });
-window.addEventListener("mouseup", () => { drag = null; });
+window.addEventListener("mouseup", (e) => {
+  drag = null;
+  if (!moving) return;
+  const [x, y] = pointAt(e);
+  const r = moveFixture(room, moving.which, Math.round(x - moving.dx), Math.round(y - moving.dy));
+  if (r) pushLog(state, r);
+  moving = null;
+  refresh();
+});
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
   const rect = canvas.getBoundingClientRect();
@@ -164,11 +185,17 @@ function frame(now: number): void {
 
   ctx.fillStyle = PALETTE.bg;
   ctx.fillRect(0, 0, viewW, viewH);
-  drawRoom(ctx, room, cam);
+  if (state.site.capKw > lastCap) flashAt = now;
+  lastCap = state.site.capKw;
+  drawRoom(ctx, room, cam, state.site.capKw, usedKw(state.site), Math.max(0, 1 - (now - flashAt) / FLASH_MS));
   const under = hover ? objectAt(room, hover.x, hover.y) : null;
   const hoverId = under ? (under.kind === "rack" ? under.rack.id : under.clim.id) : null;
   drawEquipment(ctx, room, cam, selectedId, hoverId);
-  if (hover) drawGhost(ctx, room, cam, tool, hover.x, hover.y, previewTool(state, room, tool, hover.x, hover.y));
+  if (moving && hover) {
+    const target = { ...room[moving.which], x: Math.round(hover.x - moving.dx), y: Math.round(hover.y - moving.dy) };
+    drawFixtureGhost(ctx, cam, target, checkMoveFixture(room, moving.which, target.x, target.y) === null);
+  }
+  if (hover && !moving) drawGhost(ctx, room, cam, tool, hover.x, hover.y, previewTool(state, room, tool, hover.x, hover.y));
 
   uiTimer += dt;
   if (uiTimer >= 0.2) {

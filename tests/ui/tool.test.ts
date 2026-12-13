@@ -28,7 +28,7 @@ test("preview tells the refusal without changing anything", () => {
   expect(previewTool(s, room, build("rack"), 20, 20)).toBeNull();
   expect(previewTool(s, room, build("web"), 20, 20)).toBe("no-rack");
   expect(previewTool(s, room, { kind: "select" }, 20, 20)).toBeNull();
-  expect(s.cash).toBe(25000);
+  expect(s.cash).toBe(100000);
   expect(room.racks).toHaveLength(0);
   expect(s.log).toHaveLength(0);
 });

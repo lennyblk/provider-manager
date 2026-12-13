@@ -35,6 +35,7 @@ export interface Room {
   cw: number; // heat grid size in cells
   ch: number;
   net: Rect; // network box: requests come in here
+  power: Rect; // power cabinet: the grid connection comes in here
   temp: Float32Array; // per heat cell
   scratch: Float32Array;
   racks: Rack[];
@@ -76,6 +77,7 @@ export function createRoom(id: number): Room {
     cw,
     ch,
     net: { x: 0, y: Math.floor((h - net.h) / 2), w: net.w, h: net.h },
+    power: { x: 0, y: Math.floor((h - net.h) / 2) - CONFIG.power.h - 2, w: CONFIG.power.w, h: CONFIG.power.h },
     temp: new Float32Array(cw * ch).fill(CONFIG.heat.start),
     scratch: new Float32Array(cw * ch),
     racks: [],

@@ -1,4 +1,6 @@
 import { CONFIG } from "../data/config";
+import { GRID_UPGRADE } from "../data/equipment";
+import type { Rect } from "../sim/geometry";
 import { t } from "../i18n";
 import type { Room } from "../sim/state";
 import { DOT, toScreen, type Camera } from "./camera";
@@ -41,7 +43,8 @@ function paintHeat(room: Room): HTMLCanvasElement {
   return heatCanvas;
 }
 
-export function drawRoom(ctx: CanvasRenderingContext2D, room: Room, cam: Camera): void {
+// capKw / usedKw feed the power cabinet; flash (1 → 0) lights it up just after a grid upgrade.
+export function drawRoom(ctx: CanvasRenderingContext2D, room: Room, cam: Camera, capKw: number, usedKw: number, flash = 0): void {
   const ds = DOT * cam.zoom;
   const [x0, y0] = toScreen(cam, 0, 0);
   const w = room.w * ds;
@@ -82,15 +85,43 @@ export function drawRoom(ctx: CanvasRenderingContext2D, room: Room, cam: Camera)
   ctx.stroke();
 
   drawNetwork(ctx, room, cam);
+  drawPower(ctx, room, cam, capKw, usedKw, flash);
 }
 
 // The network box on the left wall: requests come in from here.
+function fixtureBox(cam: Camera, r: Rect): [number, number, number, number] {
+  const ds = DOT * cam.zoom;
+  const [sx, sy] = toScreen(cam, r.x, r.y);
+  const pad = ds * 0.4;
+  return [sx + pad, sy + pad, r.w * ds - 2 * pad, r.h * ds - 2 * pad];
+}
+
+function label(ctx: CanvasRenderingContext2D, cam: Camera, text: string, cx: number, cy: number): void {
+  const size = Math.round(11 * Math.min(1.4, cam.zoom));
+  if (size < 7) return;
+  ctx.fillStyle = P.dim;
+  ctx.font = `${size}px ${FONT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, cx, cy);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+}
+
+// Where a fixture being dragged would land: cold when allowed, alert when refused.
+export function drawFixtureGhost(ctx: CanvasRenderingContext2D, cam: Camera, r: Rect, ok: boolean): void {
+  const [x, y, w, h] = fixtureBox(cam, r);
+  roundRect(ctx, x, y, w, h, 8 * cam.zoom);
+  ctx.strokeStyle = ok ? P.cold : P.alert;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
 function drawNetwork(ctx: CanvasRenderingContext2D, room: Room, cam: Camera): void {
   const ds = DOT * cam.zoom;
-  const n = room.net;
-  const [sx, sy] = toScreen(cam, n.x, n.y);
-  const pad = ds * 0.4;
-  const x = sx + pad, y = sy + pad, w = n.w * ds - 2 * pad, h = n.h * ds - 2 * pad;
+  const [x, y, w, h] = fixtureBox(cam, room.net);
   roundRect(ctx, x, y, w, h, 8 * cam.zoom);
   ctx.fillStyle = P.panel;
   ctx.fill();
@@ -119,14 +150,64 @@ function drawNetwork(ctx: CanvasRenderingContext2D, room: Room, cam: Camera): vo
     ctx.stroke();
   }
 
-  const size = Math.round(11 * Math.min(1.4, cam.zoom));
-  if (size >= 7) {
-    ctx.fillStyle = P.dim;
-    ctx.font = `${size}px ${FONT}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(t("room.entry"), cx, y + h * 0.82);
-    ctx.textAlign = "left";
-    ctx.textBaseline = "alphabetic";
+  label(ctx, cam, t("room.entry"), cx, y + h * 0.82);
+}
+
+// The power cabinet: one module per 24 kW of grid connection, each filling up
+// with the power drawn. A new connection shows up as one more module.
+function drawPower(ctx: CanvasRenderingContext2D, room: Room, cam: Camera, capKw: number, usedKw: number, flash: number): void {
+  const ds = DOT * cam.zoom;
+  const [x, y, w, h] = fixtureBox(cam, room.power);
+  roundRect(ctx, x, y, w, h, 8 * cam.zoom);
+  ctx.fillStyle = P.panel;
+  ctx.fill();
+  ctx.strokeStyle = flash > 0 ? P.heat : P.dim;
+  ctx.lineWidth = 1 + flash * 2;
+  ctx.stroke();
+
+  // bolt
+  const bx = x + w / 2, by = y + ds * 0.9, s = ds * 0.45;
+  ctx.fillStyle = P.heat;
+  ctx.beginPath();
+  ctx.moveTo(bx + s * 0.2, by - s);
+  ctx.lineTo(bx - s * 0.5, by + s * 0.15);
+  ctx.lineTo(bx - s * 0.05, by + s * 0.15);
+  ctx.lineTo(bx - s * 0.2, by + s);
+  ctx.lineTo(bx + s * 0.5, by - s * 0.15);
+  ctx.lineTo(bx + s * 0.05, by - s * 0.15);
+  ctx.closePath();
+  ctx.fill();
+
+  const n = Math.max(1, Math.round(capKw / GRID_UPGRADE.addKw));
+  const cols = 2;
+  const rows = Math.max(2, Math.ceil(n / cols));
+  const top = y + ds * 1.8, bottom = y + h - ds * 1.3;
+  const gap = Math.max(1, ds * 0.15);
+  const mw = (w - ds * 0.6 - gap) / cols;
+  const mh = (bottom - top - gap * (rows - 1)) / rows;
+  const ratio = capKw > 0 ? usedKw / capKw : 0;
+  const fillColor = ratio > CONFIG.display.powerAlertRatio ? P.alert : P.heat;
+  let left = usedKw;
+  for (let i = 0; i < n; i++) {
+    const mx = x + ds * 0.3 + (i % cols) * (mw + gap);
+    const my = bottom - mh - Math.floor(i / cols) * (mh + gap); // fills bottom up
+    const part = Math.max(0, Math.min(1, left / GRID_UPGRADE.addKw));
+    left -= GRID_UPGRADE.addKw;
+    roundRect(ctx, mx, my, mw, mh, 2 * cam.zoom);
+    ctx.fillStyle = P.bg;
+    ctx.fill();
+    if (part > 0) {
+      ctx.fillStyle = fillColor;
+      ctx.globalAlpha = 0.85;
+      ctx.fillRect(mx + 1, my + 1, (mw - 2) * part, mh - 2);
+      ctx.globalAlpha = 1;
+    }
+    const isNew = flash > 0 && i === n - 1;
+    ctx.strokeStyle = isNew ? P.heat : P.line2;
+    ctx.lineWidth = isNew ? 1 + flash * 2 : 1;
+    roundRect(ctx, mx, my, mw, mh, 2 * cam.zoom);
+    ctx.stroke();
   }
+
+  label(ctx, cam, `${Math.round(capKw)} kW`, x + w / 2, y + h - ds * 0.7);
 }

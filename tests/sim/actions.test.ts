@@ -3,6 +3,8 @@ import {
   addServer,
   buyGridUpgrade,
   demolishAt,
+  fixtureAt,
+  moveFixture,
   objectAt,
   placeClim,
   placeRack,
@@ -181,4 +183,35 @@ test("racks are numbered in order and numbers are not reused", () => {
   demolishAt(s, room, 21, 11);
   placeRack(s, room, 30, 10);
   expect(room.racks.map((r) => r.no)).toEqual([1, 3]);
+});
+
+test("the network box and the power cabinet stand inside the room, apart", () => {
+  const room = game().site.rooms[0]!;
+  for (const f of [room.net, room.power]) {
+    expect(f.x).toBeGreaterThanOrEqual(0);
+    expect(f.y + f.h).toBeLessThanOrEqual(room.h);
+  }
+  expect(fixtureAt(room, room.power.x + 1, room.power.y + 1)).toBe("power");
+  expect(fixtureAt(room, room.net.x + 1, room.net.y + 1)).toBe("net");
+  expect(fixtureAt(room, 100, 100)).toBeNull();
+});
+
+test("nothing can be built on the power cabinet", () => {
+  const s = game(1e6);
+  const room = s.site.rooms[0]!;
+  expect(placeClim(s, room, room.power.x + 1, room.power.y + 1)).toEqual({ ok: false, reason: "occupied" });
+});
+
+test("the network box and the power cabinet can be moved to a free spot, for free", () => {
+  const s = game(1e6);
+  const room = s.site.rooms[0]!;
+  placeRack(s, room, 50, 50); // 50..56 × 50..61
+  expect(moveFixture(room, "net", 100, 20)).toBeNull();
+  expect(room.net).toMatchObject({ x: 100, y: 20 });
+  expect(moveFixture(room, "net", 52, 52)).toBe("occupied");
+  expect(moveFixture(room, "net", room.w - 1, 0)).toBe("outside");
+  expect(moveFixture(room, "power", room.net.x + 1, room.net.y + 1)).toBe("occupied");
+  expect(moveFixture(room, "power", room.power.x + 1, room.power.y)).toBeNull(); // may overlap where it stood
+  expect(room.net).toMatchObject({ x: 100, y: 20 });
+  expect(s.cash).toBe(1e6 - 800);
 });

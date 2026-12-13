@@ -11,7 +11,7 @@ test("one game hour advances the clock and bills electricity", () => {
   });
   for (let i = 0; i < 60; i++) step(s);
   expect(s.minute).toBe(540);
-  expect(s.cash).toBeCloseTo(25000 - 1.05 * 0.18, 4);
+  expect(s.cash).toBeCloseTo(100000 - 1.05 * 0.18, 4);
 });
 
 test("a step heats the room", () => {

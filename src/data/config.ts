@@ -4,6 +4,7 @@ export const CONFIG = {
   // Heat is computed on cells of heatCell × heatCell dots.
   heatCell: 2,
   network: { w: 4, h: 6 },
+  power: { w: 5, h: 8 },
   startCapKw: 48,
   startCash: 100000,
   startReputation: 50,

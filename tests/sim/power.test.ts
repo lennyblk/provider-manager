@@ -18,7 +18,7 @@ test("a new game starts with one empty room and the design's values", () => {
   expect(room.racks).toEqual([]);
   expect(room.clims).toEqual([]);
   expect(s.site.capKw).toBe(48);
-  expect(s.cash).toBe(25000);
+  expect(s.cash).toBe(100000);
   expect(s.reputation).toBe(50);
   expect(s.minute).toBe(480);
 });

@@ -14,8 +14,31 @@ function inside(room: Room, a: Rect): boolean {
   return Number.isInteger(a.x) && Number.isInteger(a.y) && a.x >= 0 && a.y >= 0 && a.x + a.w <= room.w && a.y + a.h <= room.h;
 }
 
-function taken(room: Room, a: Rect): boolean {
-  return overlaps(a, room.net) || room.racks.some((r) => overlaps(a, rackRect(r))) || room.clims.some((c) => overlaps(a, climRect(c)));
+function taken(room: Room, a: Rect, ignore: Fixture | null = null): boolean {
+  return (ignore !== "net" && overlaps(a, room.net)) || (ignore !== "power" && overlaps(a, room.power)) || room.racks.some((r) => overlaps(a, rackRect(r))) || room.clims.some((c) => overlaps(a, climRect(c)));
+}
+
+// Fixtures: what every room has from the start and the player can only move.
+export type Fixture = "net" | "power";
+
+export function fixtureAt(room: Room, px: number, py: number): Fixture | null {
+  if (contains(room.net, px, py)) return "net";
+  if (contains(room.power, px, py)) return "power";
+  return null;
+}
+
+export function checkMoveFixture(room: Room, which: Fixture, x: number, y: number): Refusal | null {
+  const area = { ...room[which], x, y };
+  if (!inside(room, area)) return "outside";
+  if (taken(room, area, which)) return "occupied";
+  return null;
+}
+
+// Moves a fixture so its top-left dot is (x, y); free of charge.
+export function moveFixture(room: Room, which: Fixture, x: number, y: number): Refusal | null {
+  const r = checkMoveFixture(room, which, x, y);
+  if (r === null) room[which] = { ...room[which], x, y };
+  return r;
 }
 
 // The equipment covering a point of the floor (px, py in dots, may be fractional).
