@@ -1,0 +1,24 @@
+import { expect, test } from "vitest";
+import { CLIM, GRID_UPGRADE, RACK, SERVERS } from "../src/data/equipment";
+import { CONFIG } from "../src/data/config";
+
+test("equipment matches the design table", () => {
+  expect(SERVERS).toEqual({
+    web: { u: 1, kw: 0.35, price: 1200 },
+    storage: { u: 2, kw: 0.6, price: 1900 },
+    gpu: { u: 4, kw: 3.2, price: 6500 },
+  });
+  expect(RACK).toEqual({ u: 42, price: 800 });
+  expect(CLIM).toEqual({ kw: 5, coolKw: 20, range: 4.5, price: 4000 });
+  expect(GRID_UPGRADE).toEqual({ addKw: 24, price: 6000 });
+});
+
+test("config holds the design's starting values", () => {
+  expect(CONFIG.grid).toEqual({ w: 20, h: 12 });
+  expect(CONFIG.startCapKw).toBe(48);
+  expect(CONFIG.startCash).toBe(25000);
+  expect(CONFIG.startReputation).toBe(50);
+  expect(CONFIG.kwhPrice).toBe(0.18);
+  expect(CONFIG.speeds).toEqual([0, 1, 4, 16]);
+  expect(CONFIG.heat).toEqual({ ambient: 24, start: 24, src: 0.25, diff: 0.12, leak: 0.003, pull: 0.3, climTarget: 18, throttleC: 35 });
+});

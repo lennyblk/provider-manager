@@ -1,0 +1,20 @@
+export const CONFIG = {
+  grid: { w: 20, h: 12 },
+  startCapKw: 48,
+  startCash: 25000,
+  startReputation: 50,
+  kwhPrice: 0.18,
+  minutesPerRealSecond: 4,
+  speeds: [0, 1, 4, 16],
+  maxStepsPerFrame: 128,
+  heat: {
+    ambient: 24,
+    start: 24,
+    src: 0.25,
+    diff: 0.12,
+    leak: 0.003,
+    pull: 0.3,
+    climTarget: 18,
+    throttleC: 35,
+  },
+} as const;

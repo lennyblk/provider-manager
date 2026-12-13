@@ -1,0 +1,53 @@
+import { en } from "./en";
+import { fr, type Key } from "./fr";
+
+export type Lang = "fr" | "en";
+export type { Key };
+
+const DICTS: Record<Lang, Record<Key, string>> = { fr, en };
+const LOCALES: Record<Lang, string> = { fr: "fr-FR", en: "en-GB" };
+
+let lang: Lang = "fr";
+let fmt = makeFormats("fr");
+
+function makeFormats(l: Lang) {
+  const loc = LOCALES[l];
+  return {
+    eur: new Intl.NumberFormat(loc, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }),
+    kw: new Intl.NumberFormat(loc, { maximumFractionDigits: 2 }),
+    temp: new Intl.NumberFormat(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+  };
+}
+
+export function setLang(l: Lang): void {
+  lang = l;
+  fmt = makeFormats(l);
+}
+
+export function getLang(): Lang {
+  return lang;
+}
+
+export function t(key: Key): string {
+  return DICTS[lang][key];
+}
+
+export function fmtEur(v: number): string {
+  return fmt.eur.format(v);
+}
+
+export function fmtKw(v: number): string {
+  return `${fmt.kw.format(v)} kW`;
+}
+
+export function fmtTemp(v: number): string {
+  return `${fmt.temp.format(v)} °C`;
+}
+
+export function fmtClock(minutes: number): string {
+  const m = Math.floor(minutes);
+  const day = Math.floor(m / 1440) + 1;
+  const hh = String(Math.floor((m % 1440) / 60)).padStart(2, "0");
+  const mm = String(m % 60).padStart(2, "0");
+  return `${t("clock.day")}${day} ${hh}:${mm}`;
+}
