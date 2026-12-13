@@ -1,6 +1,6 @@
 export const CONFIG = {
   // The room floor is measured in dots (20 px apart at zoom 1); equipment snaps to them.
-  room: { w: 240, h: 135 },
+  room: { w: 400, h: 225 },
   // Heat is computed on cells of heatCell × heatCell dots.
   heatCell: 2,
   network: { w: 4, h: 6 },

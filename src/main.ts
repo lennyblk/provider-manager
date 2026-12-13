@@ -5,8 +5,8 @@ import { clampCamera, pan, startCamera, toWorld, zoomAt, type Camera } from "./r
 import { drawEquipment, drawGhost } from "./render/equipment";
 import { PALETTE } from "./render/palette";
 import { buildLinks, drawLinks, Requests } from "./render/links";
-import { drawFixtureGhost, drawFixtures, drawRoom } from "./render/room";
-import { buyGridUpgrade, checkMove, movableAt, movableRect, moveItem, objectAt, removeServer, type Movable } from "./sim/actions";
+import { drawFixtureGhost, drawFixtures, drawRoom, drawZone } from "./render/room";
+import { buyGridUpgrade, checkMove, checkMoveGroup, movableAt, movableRect, movablesIn, moveGroup, moveItem, objectAt, removeServer, type Movable } from "./sim/actions";
 import { usedKw } from "./sim/power";
 import { refuseOffer, signOffer } from "./sim/contracts";
 import { pushLog } from "./sim/log";
@@ -30,6 +30,16 @@ let hover: { x: number; y: number; sx: number; sy: number } | null = null;
 let acc = 0;
 // An item being dragged with the move tool, and where the pointer grabbed it.
 let moving: { item: Movable; dx: number; dy: number } | null = null;
+// Move tool, several at once: a zone dragged on empty floor picks what it
+// touches; dragging one of the picked items then moves them all.
+let picked: Movable[] = [];
+let zone: { x: number; y: number } | null = null; // where the zone drag started
+let groupFrom: { x: number; y: number } | null = null; // where the group drag started
+const same = (a: Movable, b: Movable) =>
+  a.kind === b.kind && (a.kind === "fixture" ? a.which === (b as typeof a).which : a.id === (b as typeof a).id);
+const zoneRect = (a: { x: number; y: number }, b: { x: number; y: number }) => ({
+  x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y),
+});
 // Grid upgrade feedback: the cabinet lights up for a moment when capacity grows.
 const FLASH_MS = 1500;
 let lastCap = state.site.capKw;
@@ -91,6 +101,7 @@ const toolbar = mountToolbar(
   () => state,
   (t) => {
     tool = t;
+    picked = [];
     refresh();
   },
   () => {
@@ -125,8 +136,14 @@ canvas.addEventListener("mousedown", (e) => {
   const [x, y] = pointAt(e);
   if (tool.kind === "move") {
     const item = movableAt(room, x, y);
+    if (item && picked.some((p) => same(p, item))) {
+      groupFrom = { x, y };
+      return;
+    }
+    picked = [];
     const r = item && movableRect(room, item);
     if (item && r) moving = { item, dx: x - r.x, dy: y - r.y };
+    else zone = { x, y };
     return;
   }
   const out = applyTool(state, room, tool, x, y);
@@ -141,7 +158,7 @@ canvas.addEventListener("mousedown", (e) => {
 canvas.addEventListener("mousemove", (e) => {
   const [x, y] = pointAt(e);
   hover = { x, y, sx: e.clientX, sy: e.clientY };
-  canvas.style.cursor = moving ? "grabbing" : tool.kind === "move" && movableAt(room, x, y) ? "grab" : "";
+  canvas.style.cursor = moving || groupFrom ? "grabbing" : zone ? "crosshair" : tool.kind === "move" && movableAt(room, x, y) ? "grab" : "";
   updateHoverTip();
 });
 canvas.addEventListener("mouseleave", () => {
@@ -156,6 +173,19 @@ window.addEventListener("mousemove", (e) => {
 });
 window.addEventListener("mouseup", (e) => {
   drag = null;
+  const [ux, uy] = pointAt(e);
+  if (zone) {
+    picked = movablesIn(room, zoneRect(zone, { x: ux, y: uy }));
+    zone = null;
+    return;
+  }
+  if (groupFrom) {
+    const r = moveGroup(room, picked, Math.round(ux - groupFrom.x), Math.round(uy - groupFrom.y));
+    if (r) pushLog(state, r);
+    groupFrom = null;
+    refresh();
+    return;
+  }
   if (!moving) return;
   const [x, y] = pointAt(e);
   const r = moveItem(room, moving.item, Math.round(x - moving.dx), Math.round(y - moving.dy));
@@ -175,6 +205,9 @@ window.addEventListener("keydown", (e) => {
   if (next && !e.metaKey && !e.ctrlKey && !e.altKey) {
     tool = next;
     moving = null;
+    picked = [];
+    zone = null;
+    groupFrom = null;
     refresh();
     return;
   }
@@ -215,7 +248,17 @@ function frame(now: number): void {
       drawFixtureGhost(ctx, cam, target, checkMove(room, moving.item, target.x, target.y) === null);
     }
   }
-  if (hover && !moving) drawGhost(ctx, room, cam, tool, hover.x, hover.y, previewTool(state, room, tool, hover.x, hover.y));
+  picked = picked.filter((m) => movableRect(room, m) !== null); // drop demolished ones
+  if (tool.kind === "move") {
+    const shift = groupFrom && hover ? { dx: Math.round(hover.x - groupFrom.x), dy: Math.round(hover.y - groupFrom.y) } : { dx: 0, dy: 0 };
+    const ok = !groupFrom || checkMoveGroup(room, picked, shift.dx, shift.dy) === null;
+    for (const m of picked) {
+      const r = movableRect(room, m)!;
+      drawFixtureGhost(ctx, cam, { ...r, x: r.x + shift.dx, y: r.y + shift.dy }, ok);
+    }
+    if (zone && hover) drawZone(ctx, cam, zoneRect(zone, hover));
+  }
+  if (hover && !moving && !zone && !groupFrom) drawGhost(ctx, room, cam, tool, hover.x, hover.y, previewTool(state, room, tool, hover.x, hover.y));
 
   uiTimer += dt;
   if (uiTimer >= 0.2) {

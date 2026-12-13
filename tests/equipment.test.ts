@@ -14,7 +14,7 @@ test("equipment matches the design table", () => {
 });
 
 test("config holds the design's starting values", () => {
-  expect(CONFIG.room).toEqual({ w: 240, h: 135 });
+  expect(CONFIG.room).toEqual({ w: 400, h: 225 });
   expect(CONFIG.heatCell).toBe(2);
   expect(CONFIG.network).toEqual({ w: 4, h: 6 });
   expect(CONFIG.startCapKw).toBe(48);

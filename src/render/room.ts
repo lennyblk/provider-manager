@@ -215,3 +215,18 @@ function drawPower(ctx: CanvasRenderingContext2D, room: Room, cam: Camera, capKw
 
   label(ctx, cam, `${Math.round(capKw)} kW`, x + w / 2, y + h - ds * 0.7);
 }
+
+// The zone being dragged with the move tool.
+export function drawZone(ctx: CanvasRenderingContext2D, cam: Camera, r: Rect): void {
+  const [x, y] = toScreen(cam, r.x, r.y);
+  const w = r.w * DOT * cam.zoom, h = r.h * DOT * cam.zoom;
+  ctx.fillStyle = P.cold;
+  ctx.globalAlpha = 0.08;
+  ctx.fillRect(x, y, w, h);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = P.cold;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([5, 4]);
+  ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+  ctx.setLineDash([]);
+}

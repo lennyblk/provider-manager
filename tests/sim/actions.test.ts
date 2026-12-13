@@ -4,7 +4,9 @@ import {
   buyGridUpgrade,
   demolishAt,
   fixtureAt,
+  movablesIn,
   movableAt,
+  moveGroup,
   moveItem,
   objectAt,
   placeClim,
@@ -237,4 +239,30 @@ test("placed racks and clims can be moved, servers and all, for free", () => {
   expect(movableAt(room, room.net.x + 1, room.net.y + 1)).toEqual({ kind: "fixture", which: "net" });
   expect(movableAt(room, 150, 10)).toBeNull();
   expect(s.cash).toBe(cash);
+});
+
+test("a zone picks every item it touches", () => {
+  const s = game(1e6);
+  const room = s.site.rooms[0]!;
+  placeRack(s, room, 50, 50); // 50..56 × 50..61
+  placeRack(s, room, 56, 50);
+  placeClim(s, room, 70, 50);
+  const picked = movablesIn(room, { x: 55, y: 40, w: 3, h: 15 });
+  expect(picked.map((m) => m.kind)).toEqual(["rack", "rack"]);
+  expect(movablesIn(room, { x: 0, y: 0, w: 5, h: 5 })).toEqual([]);
+});
+
+test("a group moves together by the same offset, or not at all", () => {
+  const s = game(1e6);
+  const room = s.site.rooms[0]!;
+  placeRack(s, room, 50, 50);
+  placeRack(s, room, 56, 50); // touching neighbours
+  placeRack(s, room, 80, 50);
+  const group = movablesIn(room, { x: 50, y: 50, w: 12, h: 1 });
+  expect(group).toHaveLength(2);
+  expect(moveGroup(room, group, 4, 0)).toBeNull(); // they may slide over each other's old spots
+  expect(room.racks.slice(0, 2).map((r) => r.x)).toEqual([54, 60]);
+  expect(moveGroup(room, group, 16, 0)).toBe("occupied"); // the second would land on the third rack
+  expect(room.racks.slice(0, 2).map((r) => r.x)).toEqual([54, 60]);
+  expect(moveGroup(room, group, -100, 0)).toBe("outside");
 });

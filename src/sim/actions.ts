@@ -14,10 +14,10 @@ function inside(room: Room, a: Rect): boolean {
   return Number.isInteger(a.x) && Number.isInteger(a.y) && a.x >= 0 && a.y >= 0 && a.x + a.w <= room.w && a.y + a.h <= room.h;
 }
 
-// Is an area taken? `ignore` is the item being moved, which may overlap where it stood.
-function taken(room: Room, a: Rect, ignore: Movable | null = null): boolean {
+// Is an area taken? `ignore` lists the items being moved, which may overlap where they stood.
+function taken(room: Room, a: Rect, ignore: Movable[] = []): boolean {
   const skip = (kind: Movable["kind"], key: number | Fixture) =>
-    ignore !== null && ignore.kind === kind && (ignore.kind === "fixture" ? ignore.which : ignore.id) === key;
+    ignore.some((m) => m.kind === kind && (m.kind === "fixture" ? m.which : m.id) === key);
   return (
     (!skip("fixture", "net") && overlaps(a, room.net)) ||
     (!skip("fixture", "power") && overlaps(a, room.power)) ||
@@ -58,20 +58,55 @@ export function checkMove(room: Room, m: Movable, x: number, y: number): Refusal
   if (!from) return "outside";
   const area = { ...from, x, y };
   if (!inside(room, area)) return "outside";
-  if (taken(room, area, m)) return "occupied";
+  if (taken(room, area, [m])) return "occupied";
   return null;
 }
 
-// Moves an item so its top-left dot is (x, y); free of charge.
-export function moveItem(room: Room, m: Movable, x: number, y: number): Refusal | null {
-  const r = checkMove(room, m, x, y);
+// Every item touching a zone of the floor: fixtures, then racks, then clims.
+export function movablesIn(room: Room, zone: Rect): Movable[] {
+  const out: Movable[] = [];
+  for (const which of ["net", "power"] as const) if (overlaps(zone, room[which])) out.push({ kind: "fixture", which });
+  for (const r of room.racks) if (overlaps(zone, rackRect(r))) out.push({ kind: "rack", id: r.id });
+  for (const c of room.clims) if (overlaps(zone, climRect(c))) out.push({ kind: "clim", id: c.id });
+  return out;
+}
+
+// Can a group shift by (dx, dy) together? Each item may land where any of them stood.
+export function checkMoveGroup(room: Room, group: Movable[], dx: number, dy: number): Refusal | null {
+  for (const m of group) {
+    const from = movableRect(room, m);
+    if (!from) return "outside";
+    const area = { ...from, x: from.x + dx, y: from.y + dy };
+    if (!inside(room, area)) return "outside";
+    if (taken(room, area, group)) return "occupied";
+  }
+  return null;
+}
+
+export function moveGroup(room: Room, group: Movable[], dx: number, dy: number): Refusal | null {
+  const r = checkMoveGroup(room, group, dx, dy);
   if (r !== null) return r;
+  for (const m of group) {
+    const from = movableRect(room, m)!;
+    place(room, m, from.x + dx, from.y + dy);
+  }
+  return null;
+}
+
+function place(room: Room, m: Movable, x: number, y: number): void {
   if (m.kind === "fixture") room[m.which] = { ...room[m.which], x, y };
   else {
     const it = (m.kind === "rack" ? room.racks : room.clims).find((o) => o.id === m.id)!;
     it.x = x;
     it.y = y;
   }
+}
+
+// Moves an item so its top-left dot is (x, y); free of charge.
+export function moveItem(room: Room, m: Movable, x: number, y: number): Refusal | null {
+  const r = checkMove(room, m, x, y);
+  if (r !== null) return r;
+  place(room, m, x, y);
   return null;
 }
 
