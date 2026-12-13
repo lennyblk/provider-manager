@@ -1,0 +1,9 @@
+# Production: docker compose -f compose.prod.yml up -d --build
+services:
+  web:
+    build:
+      context: .
+      target: prod
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
