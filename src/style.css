@@ -27,12 +27,31 @@ html, body {
 #app {
   display: grid;
   height: 100vh;
-  grid-template-rows: 36px 1fr;
+  grid-template-rows: 36px minmax(0, 1fr) 76px;
+  grid-template-columns: 260px minmax(0, 1fr) 260px;
+  grid-template-areas:
+    "top top top"
+    "left view right"
+    "bottom bottom bottom";
 }
 
-#top { border-bottom: 1px solid var(--line); }
+#top { grid-area: top; border-bottom: 1px solid var(--line); }
+#left { grid-area: left; border-right: 1px solid var(--line); }
+#right { grid-area: right; border-left: 1px solid var(--line); }
+#bottom { grid-area: bottom; border-top: 1px solid var(--line); }
+#left, #right, #bottom { background: var(--panel); overflow-y: auto; overflow-x: hidden; overflow-wrap: anywhere; }
 
-#view { position: relative; overflow: hidden; }
+#tip {
+  position: fixed;
+  z-index: 10;
+  max-width: 280px;
+  padding: 8px 10px;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  pointer-events: none;
+}
+
+#view { grid-area: view; position: relative; overflow: hidden; }
 
 #room { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
