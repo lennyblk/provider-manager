@@ -25,20 +25,32 @@ html, body {
 }
 
 #app {
+  --left: 260px;
+  --right: 260px;
+  --bottom: 76px;
   display: grid;
   height: 100vh;
-  grid-template-rows: 36px minmax(0, 1fr) 76px;
-  grid-template-columns: 260px minmax(0, 1fr) 260px;
+  grid-template-rows: 36px minmax(0, 1fr) 4px var(--bottom);
+  grid-template-columns: var(--left) 4px minmax(0, 1fr) 4px var(--right);
   grid-template-areas:
-    "top top top"
-    "left view right"
-    "bottom bottom bottom";
+    "top top top top top"
+    "left gl view gr right"
+    "gb gb gb gb gb"
+    "bottom bottom bottom bottom bottom";
 }
 
+.gutter { background: var(--line); touch-action: none; }
+.gutter:hover, .gutter.drag { background: var(--cold); }
+.gutter.col { cursor: col-resize; }
+.gutter.row-resize { cursor: row-resize; }
+#g-left { grid-area: gl; }
+#g-right { grid-area: gr; }
+#g-bottom { grid-area: gb; }
+
 #top { grid-area: top; border-bottom: 1px solid var(--line); }
-#left { grid-area: left; border-right: 1px solid var(--line); }
-#right { grid-area: right; border-left: 1px solid var(--line); }
-#bottom { grid-area: bottom; border-top: 1px solid var(--line); }
+#left { grid-area: left; }
+#right { grid-area: right; }
+#bottom { grid-area: bottom; }
 #left, #right, #bottom { background: var(--panel); overflow-y: auto; overflow-x: hidden; overflow-wrap: anywhere; }
 
 #tip {
@@ -98,10 +110,14 @@ html, body {
 .speeds button:focus { outline: none; }
 .speeds button:focus-visible { outline: 1px solid var(--cold); outline-offset: 1px; }
 
-#bottom { display: flex; align-items: stretch; gap: 0; overflow-x: auto; overflow-y: hidden; }
+#bottom { display: flex; flex-wrap: wrap; align-items: stretch; align-content: flex-start; row-gap: 6px; padding: 6px 0; overflow-x: hidden; overflow-y: auto; }
 #bottom .group { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 8px; border-right: 1px solid var(--line); }
 #bottom .tools { flex-direction: row; align-items: center; gap: 6px; }
-#bottom .items { display: flex; gap: 4px; }
+#bottom .items { display: flex; flex-wrap: wrap; gap: 4px; }
+#bottom.compact { padding: 4px 0; }
+#bottom.compact .title, #bottom.compact .text { display: none; }
+#bottom.compact button { height: 36px; padding: 0 6px; }
+#bottom.compact button.tool { width: 36px; }
 #bottom button {
   display: flex;
   align-items: center;
@@ -126,7 +142,7 @@ html, body {
 
 .card { display: flex; flex-direction: column; gap: 2px; }
 .card .role { margin-bottom: 4px; }
-.row { display: flex; justify-content: space-between; gap: 12px; }
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
 .cold { color: var(--cold); }
 
 #left section, #right section { padding: 10px 12px; border-bottom: 1px solid var(--line); }

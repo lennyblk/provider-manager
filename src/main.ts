@@ -12,6 +12,7 @@ import { step } from "./sim/step";
 import { placedItem } from "./ui/catalog";
 import { mountLeftPanel } from "./ui/leftpanel";
 import { mountRightPanel } from "./ui/rightpanel";
+import { mountPanelResize } from "./ui/resize";
 import { applyTool, previewTool, type Tool } from "./ui/tool";
 import { shortCard, showTip } from "./ui/tooltip";
 import { mountToolbar } from "./ui/toolbar";
@@ -42,7 +43,7 @@ function resize(): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   cam = userMoved ? clampCamera(cam, viewW, viewH, room) : fitCamera(viewW, viewH, room);
 }
-window.addEventListener("resize", resize);
+new ResizeObserver(resize).observe(canvas);
 resize();
 
 const topbar = mountTopbar(document.getElementById("top")!, () => state, (s) => {
@@ -68,6 +69,7 @@ const left = mountLeftPanel(
   },
 );
 const right = mountRightPanel(document.getElementById("right")!, () => state);
+mountPanelResize(document.getElementById("app")!);
 
 const toolbar = mountToolbar(
   document.getElementById("bottom")!,

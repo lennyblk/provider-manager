@@ -21,6 +21,16 @@ export const CONFIG = {
     climTarget: 18,
     throttleC: 35,
   },
+  // UI panel sizes in CSS pixels; the player resizes them by dragging the gutters.
+  panels: {
+    top: 36,
+    gutter: 4,
+    default: { left: 260, right: 260, bottom: 76 },
+    min: { side: 180, bottom: 48 },
+    max: { side: 480, bottom: 260 },
+    minView: { w: 320, h: 200 },
+    compactBelow: 64,
+  },
   display: {
     heatFromC: 26,
     airWarnC: 26,
