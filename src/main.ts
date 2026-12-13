@@ -1,13 +1,16 @@
 import "./style.css";
 import { advanceClock } from "./loop";
-import { clampCamera, fitCamera, pan, zoomAt, type Camera } from "./render/camera";
+import { clampCamera, fitCamera, pan, toTile, zoomAt, type Camera } from "./render/camera";
+import { drawEquipment, drawGhost } from "./render/equipment";
 import { PALETTE } from "./render/palette";
 import { drawRoom } from "./render/room";
-import { buyGridUpgrade } from "./sim/actions";
+import { buyGridUpgrade, objectAt } from "./sim/actions";
 import { pushLog } from "./sim/log";
 import { createGameState } from "./sim/state";
 import { step } from "./sim/step";
-import type { Tool } from "./ui/tool";
+import { CATALOG } from "./ui/catalog";
+import { applyTool, previewTool, type Tool } from "./ui/tool";
+import { shortCard, showTip } from "./ui/tooltip";
 import { mountToolbar } from "./ui/toolbar";
 import { mountTopbar } from "./ui/topbar";
 
@@ -15,6 +18,8 @@ const state = createGameState();
 const room = state.site.rooms[0]!;
 let speed = 1;
 let tool: Tool = { kind: "select" };
+let selectedId: number | null = null;
+let hover: { x: number; y: number; sx: number; sy: number } | null = null;
 let acc = 0;
 
 const canvas = document.getElementById("room") as HTMLCanvasElement;
@@ -61,13 +66,45 @@ const toolbar = mountToolbar(
   },
 );
 
+function tileAt(e: MouseEvent): [number, number] {
+  const rect = canvas.getBoundingClientRect();
+  return toTile(cam, e.clientX - rect.left, e.clientY - rect.top);
+}
+
+// Short card for the equipment under the pointer, select tool only.
+function updateHoverTip(): void {
+  const at = hover && tool.kind === "select" ? objectAt(room, hover.x, hover.y) : null;
+  const item = at && CATALOG.find((i) => i.id === at.kind);
+  showTip(item ? shortCard(item) : null, hover?.sx ?? 0, hover?.sy ?? 0);
+}
+
 let drag: { x: number; y: number } | null = null;
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("mousedown", (e) => {
   if (e.button === 1 || e.button === 2) {
     e.preventDefault();
     drag = { x: e.clientX, y: e.clientY };
+    return;
   }
+  if (e.button !== 0) return;
+  const [x, y] = tileAt(e);
+  const out = applyTool(state, room, tool, x, y);
+  if (out.type === "select") {
+    selectedId = out.target ? (out.target.kind === "rack" ? out.target.rack.id : out.target.clim.id) : null;
+  } else if (out.type === "demolished" && selectedId !== null && !room.racks.some((r) => r.id === selectedId) && !room.clims.some((c) => c.id === selectedId)) {
+    selectedId = null;
+  }
+  refresh();
+  updateHoverTip();
+});
+canvas.addEventListener("mousemove", (e) => {
+  const [x, y] = tileAt(e);
+  hover = { x, y, sx: e.clientX, sy: e.clientY };
+  updateHoverTip();
+});
+canvas.addEventListener("mouseleave", () => {
+  hover = null;
+  showTip(null, 0, 0);
 });
 window.addEventListener("mousemove", (e) => {
   if (!drag) return;
@@ -108,6 +145,10 @@ function frame(now: number): void {
   ctx.fillStyle = PALETTE.bg;
   ctx.fillRect(0, 0, viewW, viewH);
   drawRoom(ctx, room, cam);
+  const under = hover ? objectAt(room, hover.x, hover.y) : null;
+  const hoverId = under ? (under.kind === "rack" ? under.rack.id : under.clim.id) : null;
+  drawEquipment(ctx, room, cam, selectedId, hoverId);
+  if (hover) drawGhost(ctx, room, cam, tool, hover.x, hover.y, previewTool(state, room, tool, hover.x, hover.y));
 
   uiTimer += dt;
   if (uiTimer >= 0.2) {
