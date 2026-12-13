@@ -36,6 +36,8 @@ function offerCard(state: GameState, o: Offer): HTMLElement {
 }
 
 function contractCard(state: GameState, c: Contract): HTMLElement {
+  const top = el("div", "chead");
+  top.append(el("span", "hi", c.client), el("span", "cno", `#${c.no}`));
   const st = contractStatus(state, c);
   const inGrace = state.minute <= c.signedAt + CONTRACTS.graceMinutes;
   const [label, cls] = c.late
@@ -47,7 +49,8 @@ function contractCard(state: GameState, c: Contract): HTMLElement {
         : [t("contract.ok"), "cold"];
   const card = el("div", `ccard${c.late ? " late" : ""}`);
   card.append(
-    head(c.client, c.kind, c.count),
+    top,
+    el("div", c.kind, `${c.count} × ${t(`short.${c.kind}`)}`),
     row(t("contract.servers"), `${st.assigned} / ${c.count}`, st.assigned < c.count ? "heat" : "hi"),
     row(t("card.state"), label, cls),
     row(t("card.earns"), fmtEurRate(st.perHourNow), "cold"),

@@ -66,7 +66,7 @@ function pair(
   }
 }
 
-function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Camera, state: "none" | "hover" | "selected", clients: Map<number, string>): void {
+function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Camera, state: "none" | "hover" | "selected", clients: Map<number, { client: string; no: number }>): void {
   const ds = DOT * cam.zoom;
   const [x, y, w, h] = box(cam, rackRect(rack), 0.25);
   const hot = isThrottled(room, rack);
@@ -108,7 +108,8 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
   for (const b of serverBands(rack)) {
     const top = sy + 2 + inner * (1 - b.to);
     const bh = Math.max(1, inner * (b.to - b.from) - gap);
-    const client = b.contractId === null ? undefined : clients.get(b.contractId);
+    const contract = b.contractId === null ? undefined : clients.get(b.contractId);
+    const client = contract?.client;
     const color = SERVER_COLOR[b.kind];
     if (client !== undefined) {
       ctx.fillStyle = color;
@@ -122,16 +123,19 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
       ctx.lineWidth = 1;
       ctx.strokeRect(sx + 2.5, top + 0.5, sw - 5, Math.max(0, bh - 1));
     }
-    if (text && bh >= fs + 2) {
+    // the label shrinks to what fits: kind · client #n, client #n, then #n alone,
+    // which stays readable far out so a contract can be spotted without zooming
+    const bandFs = Math.min(Math.max(fs, 8), Math.floor(bh - 2));
+    if (bandFs >= 6) {
       ctx.fillStyle = client !== undefined ? P.bg : color;
-      setFont(ctx, fs);
-      const room = sw - 4 - pad;
-      const x0 = sx + 2 + pad * 0.6;
+      setFont(ctx, bandFs);
+      const room = sw - 4 - Math.max(2, pad * 0.6) * 2;
+      const x0 = sx + 2 + Math.max(2, pad * 0.6);
       const kind = t(`short.${b.kind}`);
-      const full = client !== undefined ? `${kind} · ${client}` : kind;
-      if (ctx.measureText(full).width <= room) ctx.fillText(full, x0, top + bh / 2);
-      else if (client !== undefined) fitText(ctx, client, x0, top + bh / 2, room);
-      else fitText(ctx, kind, x0, top + bh / 2, room);
+      const tag = contract ? `#${contract.no}` : "";
+      const options = contract ? [`${kind} · ${client} ${tag}`, `${client} ${tag}`, tag] : text ? [kind] : [];
+      const label = options.find((o) => ctx.measureText(o).width <= room);
+      if (label) ctx.fillText(label, x0, top + bh / 2);
     }
   }
 }
@@ -200,7 +204,7 @@ export function drawEquipment(
   cam: Camera,
   selectedId: number | null,
   hoverId: number | null = null,
-  clients: Map<number, string> = new Map(), // contract id → client name
+  clients: Map<number, { client: string; no: number }> = new Map(), // by contract id
 ): void {
   const stateOf = (id: number) => (id === selectedId ? "selected" : id === hoverId ? "hover" : "none");
   for (const r of room.racks) drawRack(ctx, room, r, cam, stateOf(r.id), clients);

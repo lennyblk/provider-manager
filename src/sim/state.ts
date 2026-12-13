@@ -70,6 +70,7 @@ export interface Offer {
 
 // A signed offer. Its servers are those whose contractId is its id.
 export interface Contract extends Omit<Offer, "expiresAt"> {
+  no: number; // number shown to the player: contract #1, #2, ...
   signedAt: number;
   endsAt: number;
   late: boolean; // missing servers past the grace period
@@ -84,6 +85,7 @@ export interface GameState {
   log: LogEntry[];
   offers: Offer[];
   contracts: Contract[];
+  nextContractNo: number;
   rng: number; // seed of the game's random numbers
   lastHour: { revenue: number; penalties: number }; // running € per hour, for display
 }
@@ -125,6 +127,7 @@ export function createGameState(seed = 1): GameState {
     log: [],
     offers: [],
     contracts: [],
+    nextContractNo: 1,
     rng: seed,
     lastHour: { revenue: 0, penalties: 0 },
   };

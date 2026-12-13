@@ -194,3 +194,4 @@ h2 { margin: 0 0 6px; font: inherit; }
 .chead .storage { color: var(--storage); }
 .chead .gpu { color: var(--gpu); }
 #right { overflow-y: auto; }
+.cno { color: var(--hi); font-weight: 600; }

@@ -158,3 +158,10 @@ test("reputation stays between 0 and 100", () => {
   run(s, 2000);
   expect(s.reputation).toBe(0);
 });
+
+test("signed contracts are numbered 1, 2, 3 for the player", () => {
+  const s = createGameState();
+  signOffer(s, offer(s).id);
+  signOffer(s, offer(s).id);
+  expect(s.contracts.map((c) => c.no)).toEqual([1, 2]);
+});

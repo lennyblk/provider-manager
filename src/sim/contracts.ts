@@ -81,7 +81,7 @@ export function signOffer(state: GameState, id: number): boolean {
   if (i < 0) return false;
   const [o] = state.offers.splice(i, 1);
   const { expiresAt: _, ...rest } = o!;
-  state.contracts.push({ ...rest, signedAt: state.minute, endsAt: state.minute + o!.days * DAY, late: false });
+  state.contracts.push({ ...rest, no: state.nextContractNo++, signedAt: state.minute, endsAt: state.minute + o!.days * DAY, late: false });
   assign(state);
   pushLog(state, "contract-signed", o!.id, o!.client);
   return true;

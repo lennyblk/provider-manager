@@ -207,7 +207,7 @@ function frame(now: number): void {
   drawLinks(ctx, cam, links);
   requests.draw(ctx, cam, room);
   drawFixtures(ctx, room, cam, state.site.capKw, usedKw(state.site), Math.max(0, 1 - (now - flashAt) / FLASH_MS));
-  drawEquipment(ctx, room, cam, selectedId, hoverId, new Map(state.contracts.map((c) => [c.id, c.client])));
+  drawEquipment(ctx, room, cam, selectedId, hoverId, new Map(state.contracts.map((c) => [c.id, { client: c.client, no: c.no }])));
   if (moving && hover) {
     const from = movableRect(room, moving.item);
     if (from) {

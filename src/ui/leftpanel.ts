@@ -64,7 +64,7 @@ function rackCard(state: GameState, room: Room, rack: Rack): HTMLElement[] {
     line.append(el("span", "dim ulabel", label), el("span", "uname", t(itemKeys(s.kind).name)));
     const sub = el("div", "usub");
     const c = contractOf(s.contractId);
-    sub.append(el("span", c ? "cold" : "dim", `${t("card.client")} ${c ? c.client : t("card.free")}`));
+    sub.append(el("span", c ? "cold" : "dim", `${t("card.client")} ${c ? `${c.client} #${c.no}` : t("card.free")}`));
     const b = el("button", "remove", `${t("card.remove")} +${fmtEur(spec.price * CONFIG.refundRatio)}`);
     b.type = "button";
     b.dataset.rack = String(rack.id);
