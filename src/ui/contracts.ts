@@ -1,0 +1,93 @@
+import { fmtClock, fmtEur, fmtEurRate, fmtKw, t } from "../i18n";
+import { CONTRACTS } from "../data/contracts";
+import { contractStatus, offerEstimate } from "../sim/contracts";
+import type { Contract, GameState, Offer } from "../sim/state";
+import { el, row } from "./dom";
+
+function head(name: string, kind: string, count: number): HTMLElement {
+  const h = el("div", "chead");
+  h.append(el("span", "hi", name), el("span", kind, `${count} × ${t(`short.${kind as "web"}`)}`));
+  return h;
+}
+
+function offerCard(state: GameState, o: Offer): HTMLElement {
+  const e = offerEstimate(state, o);
+  const card = el("div", "ccard");
+  card.append(
+    head(o.client, o.kind, o.count),
+    row(t("offer.pays"), fmtEurRate(o.perHour), "cold"),
+    row(t("offer.days"), `${o.days} ${t("offer.dayUnit")}`),
+    row(t("card.kw"), `+${fmtKw(e.kw)}`, "heat"),
+    row(t("offer.need"), e.missing > 0 ? `${e.missing} · ${fmtEur(e.buyCost)}` : "0", e.missing > 0 ? "heat" : "hi"),
+    row(t("offer.margin"), fmtEurRate(e.marginPerHour)),
+  );
+  if (e.paybackHours !== null) card.append(row(t("offer.payback"), `${Math.ceil(e.paybackHours)} h`));
+  card.append(row(t("offer.expires"), fmtClock(o.expiresAt), "dim"));
+  const actions = el("div", "cactions");
+  const sign = el("button", "sign", t("offer.sign"));
+  sign.type = "button";
+  sign.dataset.sign = String(o.id);
+  const refuse = el("button", "refuse", t("offer.refuse"));
+  refuse.type = "button";
+  refuse.dataset.refuse = String(o.id);
+  actions.append(sign, refuse);
+  card.append(actions);
+  return card;
+}
+
+function contractCard(state: GameState, c: Contract): HTMLElement {
+  const st = contractStatus(state, c);
+  const inGrace = state.minute <= c.signedAt + CONTRACTS.graceMinutes;
+  const [label, cls] = c.late
+    ? [t("contract.late"), "alert"]
+    : st.assigned < c.count && inGrace
+      ? [t("contract.grace"), "heat"]
+      : st.hot > 0
+        ? [t("contract.hot"), "alert"]
+        : [t("contract.ok"), "cold"];
+  const card = el("div", `ccard${c.late ? " late" : ""}`);
+  card.append(
+    head(c.client, c.kind, c.count),
+    row(t("contract.servers"), `${st.assigned} / ${c.count}`, st.assigned < c.count ? "heat" : "hi"),
+    row(t("card.state"), label, cls),
+    row(t("card.earns"), fmtEurRate(st.perHourNow), "cold"),
+  );
+  if (st.penaltyPerHour > 0) card.append(row(t("contract.penalty"), `−${fmtEurRate(st.penaltyPerHour)}`, "alert"));
+  card.append(row(t("contract.ends"), fmtClock(c.endsAt), "dim"));
+  return card;
+}
+
+// Offers waiting for an answer and running contracts, rebuilt only when they change.
+export function mountContracts(
+  root: HTMLElement,
+  getState: () => GameState,
+  onSign: (id: number) => void,
+  onRefuse: (id: number) => void,
+): { update(): void } {
+  // mousedown, not click: the list is rebuilt often (see the left panel).
+  root.addEventListener("mousedown", (e) => {
+    if (e.button !== 0 || e.detail > 1) return;
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
+    if (b?.dataset.sign) onSign(Number(b.dataset.sign));
+    else if (b?.dataset.refuse) onRefuse(Number(b.dataset.refuse));
+  });
+  let last = "";
+  return {
+    update() {
+      const state = getState();
+      const next = el("div");
+      const offers = el("section");
+      offers.append(el("h2", "dim", `${t("panel.offers")} (${state.offers.length})`));
+      if (state.offers.length === 0) offers.append(el("p", "dim", t("offer.none")));
+      for (const o of state.offers) offers.append(offerCard(state, o));
+      const contracts = el("section");
+      contracts.append(el("h2", "dim", `${t("panel.contracts")} (${state.contracts.length})`));
+      if (state.contracts.length === 0) contracts.append(el("p", "dim", t("contract.none")));
+      for (const c of state.contracts) contracts.append(contractCard(state, c));
+      next.append(offers, contracts);
+      if (next.innerHTML === last) return;
+      last = next.innerHTML;
+      root.replaceChildren(...next.childNodes);
+    },
+  };
+}

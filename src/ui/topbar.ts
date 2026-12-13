@@ -1,5 +1,6 @@
 import { CONFIG } from "../data/config";
-import { fmtClock, fmtEur, fmtKw, fmtPct, fmtTemp, t, type Key } from "../i18n";
+import { fmtClock, fmtEur, fmtEurRate, fmtKw, fmtPct, fmtTemp, t, type Key } from "../i18n";
+import { netPerHour } from "../sim/contracts";
 import { airTemp } from "../sim/heat";
 import { usedKw } from "../sim/power";
 import type { GameState } from "../sim/state";
@@ -42,6 +43,7 @@ export function mountTopbar(
   const clock = el("span", "hi clock");
   root.append(speeds, clock);
   const cash = labelled(root, "top.cash");
+  const net = labelled(root, "top.net");
   const power = labelled(root, "top.power");
   const gauge = el("span", "gauge");
   const gaugeFill = el("i");
@@ -56,6 +58,10 @@ export function mountTopbar(
       for (const { s: v, b } of buttons) b.classList.toggle("on", v === speed);
       clock.textContent = fmtClock(s.minute);
       cash.textContent = fmtEur(s.cash);
+      const raw = netPerHour(s);
+      const n = Math.abs(raw) < 0.005 ? 0 : raw;
+      net.textContent = `${n >= 0 ? "+" : ""}${fmtEurRate(n)}`;
+      net.className = n >= 0 ? "cold" : "alert";
       const used = usedKw(s.site);
       power.textContent = `${fmtKw(used)} / ${fmtKw(s.site.capKw)}`;
       const ratio = s.site.capKw > 0 ? used / s.site.capKw : 0;

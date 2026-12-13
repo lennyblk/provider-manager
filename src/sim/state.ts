@@ -43,17 +43,36 @@ export interface Room {
   nextRackNo: number;
 }
 
-export type LogCode = Refusal | "rack-hot" | "rack-ok";
+export type LogCode = Refusal | "rack-hot" | "rack-ok" | "offer-new" | "contract-signed" | "contract-late" | "contract-done";
 
 export interface LogEntry {
   minute: number;
   code: LogCode;
   ref: number; // number of the object concerned as the player sees it (rack no), 0 if none
+  name?: string; // name shown with the line, e.g. a contract's client
 }
 
 export interface Site {
   capKw: number;
   rooms: Room[];
+}
+
+// A client's request, waiting for the player's answer.
+export interface Offer {
+  id: number;
+  client: string;
+  kind: ServerKind;
+  count: number; // dedicated servers asked for
+  perHour: number; // what the whole contract pays per hour when fully served
+  days: number;
+  expiresAt: number; // game minute
+}
+
+// A signed offer. Its servers are those whose contractId is its id.
+export interface Contract extends Omit<Offer, "expiresAt"> {
+  signedAt: number;
+  endsAt: number;
+  late: boolean; // missing servers past the grace period
 }
 
 export interface GameState {
@@ -63,6 +82,10 @@ export interface GameState {
   site: Site;
   nextId: number;
   log: LogEntry[];
+  offers: Offer[];
+  contracts: Contract[];
+  rng: number; // seed of the game's random numbers
+  lastHour: { revenue: number; penalties: number }; // running € per hour, for display
 }
 
 export function createRoom(id: number): Room {
@@ -86,7 +109,7 @@ export function createRoom(id: number): Room {
   };
 }
 
-export function createGameState(): GameState {
+export function createGameState(seed = 1): GameState {
   return {
     minute: CONFIG.startMinute,
     cash: CONFIG.startCash,
@@ -94,5 +117,9 @@ export function createGameState(): GameState {
     site: { capKw: CONFIG.startCapKw, rooms: [createRoom(1)] },
     nextId: 2,
     log: [],
+    offers: [],
+    contracts: [],
+    rng: seed,
+    lastHour: { revenue: 0, penalties: 0 },
   };
 }

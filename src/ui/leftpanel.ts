@@ -1,4 +1,5 @@
 import { CONFIG } from "../data/config";
+import { CONTRACTS } from "../data/contracts";
 import { CLIM, RACK, SERVERS } from "../data/equipment";
 import { fmtEur, fmtEurRate, fmtKw, fmtTemp, t } from "../i18n";
 import { isThrottled, rackTemp } from "../sim/heat";
@@ -30,9 +31,15 @@ function summary(state: GameState, room: Room): HTMLElement {
   return s;
 }
 
-function rackCard(room: Room, rack: Rack): HTMLElement[] {
+function rackCard(state: GameState, room: Room, rack: Rack): HTMLElement[] {
   const kw = rackKw(rack);
   const hot = isThrottled(room, rack);
+  const contractOf = (id: number | null) => (id === null ? undefined : state.contracts.find((c) => c.id === id));
+  let earns = 0;
+  for (const s of rack.servers) {
+    const c = contractOf(s.contractId);
+    if (c) earns += (c.perHour / c.count) * (rack.hot ? CONTRACTS.throttledRatio : 1);
+  }
   const used = rackU(rack);
   const out: HTMLElement[] = [
     el("div", "hi", t(itemKeys("rack").name)),
@@ -43,7 +50,7 @@ function rackCard(room: Room, rack: Rack): HTMLElement[] {
     row(t("card.temp"), fmtTemp(rackTemp(room, rack)), hot ? "alert" : "hi"),
     row(t("card.state"), t(hot ? "card.throttled" : "card.ok"), hot ? "alert" : "cold"),
     row(t("card.elec"), fmtEurRate(kw * CONFIG.kwhPrice)),
-    row(t("card.earns"), "—"),
+    row(t("card.earns"), fmtEurRate(earns), earns > 0 ? "cold" : "hi"),
   ];
   // U by U, top of the rack first: one line per server, then the free space.
   const view = el("div", "uview");
@@ -56,7 +63,8 @@ function rackCard(room: Room, rack: Rack): HTMLElement[] {
     u += spec.u;
     line.append(el("span", "dim ulabel", label), el("span", "uname", t(itemKeys(s.kind).name)));
     const sub = el("div", "usub");
-    sub.append(el("span", "dim", `${t("card.client")} ${t("card.free")}`));
+    const c = contractOf(s.contractId);
+    sub.append(el("span", c ? "cold" : "dim", `${t("card.client")} ${c ? c.client : t("card.free")}`));
     const b = el("button", "remove", `${t("card.remove")} +${fmtEur(spec.price * CONFIG.refundRatio)}`);
     b.type = "button";
     b.dataset.rack = String(rack.id);
@@ -115,7 +123,7 @@ export function mountLeftPanel(
       const sel = section(t("panel.selected"));
       const target = resolveSelection(room, getSelected());
       if (!target) sel.append(el("p", "dim", t("panel.none")));
-      else sel.append(...(target.kind === "rack" ? rackCard(room, target.rack) : climCard(target.clim)));
+      else sel.append(...(target.kind === "rack" ? rackCard(state, room, target.rack) : climCard(target.clim)));
       next.append(sel);
       if (next.innerHTML === last) return;
       last = next.innerHTML;

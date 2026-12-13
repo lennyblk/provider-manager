@@ -7,6 +7,7 @@ import { PALETTE } from "./render/palette";
 import { drawFixtureGhost, drawRoom } from "./render/room";
 import { buyGridUpgrade, checkMove, movableAt, movableRect, moveItem, objectAt, removeServer, type Movable } from "./sim/actions";
 import { usedKw } from "./sim/power";
+import { refuseOffer, signOffer } from "./sim/contracts";
 import { pushLog } from "./sim/log";
 import { createGameState } from "./sim/state";
 import { step } from "./sim/step";
@@ -75,7 +76,12 @@ const left = mountLeftPanel(
     refresh();
   },
 );
-const right = mountRightPanel(document.getElementById("right")!, () => state);
+const right = mountRightPanel(
+  document.getElementById("right")!,
+  () => state,
+  (id) => { signOffer(state, id); refresh(); },
+  (id) => { refuseOffer(state, id); refresh(); },
+);
 mountPanelResize(document.getElementById("app")!);
 
 const toolbar = mountToolbar(
