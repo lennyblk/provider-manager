@@ -1,1 +1,91 @@
 import "./style.css";
+import { advanceClock } from "./loop";
+import { fitCamera, pan, zoomAt, type Camera } from "./render/camera";
+import { PALETTE } from "./render/palette";
+import { drawRoom } from "./render/room";
+import { createGameState } from "./sim/state";
+import { step } from "./sim/step";
+import { mountTopbar } from "./ui/topbar";
+
+const state = createGameState();
+const room = state.site.rooms[0]!;
+let speed = 1;
+let acc = 0;
+
+const canvas = document.getElementById("room") as HTMLCanvasElement;
+const ctx = canvas.getContext("2d")!;
+let viewW = 0;
+let viewH = 0;
+let cam: Camera = { x: 0, y: 0, zoom: 1 };
+let userMoved = false;
+
+function resize(): void {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  viewW = rect.width;
+  viewH = rect.height;
+  canvas.width = Math.round(viewW * dpr);
+  canvas.height = Math.round(viewH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (!userMoved) cam = fitCamera(viewW, viewH, room);
+}
+window.addEventListener("resize", resize);
+resize();
+
+const topbar = mountTopbar(document.getElementById("top")!, () => state, (s) => {
+  speed = s;
+  topbar.update(speed);
+});
+
+let drag: { x: number; y: number } | null = null;
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener("mousedown", (e) => {
+  if (e.button === 1 || e.button === 2) {
+    e.preventDefault();
+    drag = { x: e.clientX, y: e.clientY };
+  }
+});
+window.addEventListener("mousemove", (e) => {
+  if (!drag) return;
+  cam = pan(cam, e.clientX - drag.x, e.clientY - drag.y);
+  drag = { x: e.clientX, y: e.clientY };
+  userMoved = true;
+});
+window.addEventListener("mouseup", () => { drag = null; });
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  cam = zoomAt(cam, e.clientX - rect.left, e.clientY - rect.top, e.deltaY < 0 ? 1.1 : 1 / 1.1);
+  userMoved = true;
+}, { passive: false });
+window.addEventListener("keydown", (e) => {
+  if (e.code !== "Space") return;
+  e.preventDefault();
+  speed = speed === 0 ? 1 : 0;
+  topbar.update(speed);
+});
+
+if (import.meta.env.DEV) (window as unknown as { state: typeof state }).state = state;
+
+let last = performance.now();
+let uiTimer = 0;
+function frame(now: number): void {
+  const dt = (now - last) / 1000;
+  last = now;
+  const r = advanceClock(acc, dt, speed);
+  acc = r.acc;
+  for (let i = 0; i < r.steps; i++) step(state);
+
+  ctx.fillStyle = PALETTE.bg;
+  ctx.fillRect(0, 0, viewW, viewH);
+  drawRoom(ctx, room, cam);
+
+  uiTimer += dt;
+  if (uiTimer >= 0.2) {
+    uiTimer = 0;
+    topbar.update(speed);
+  }
+  requestAnimationFrame(frame);
+}
+topbar.update(speed);
+requestAnimationFrame(frame);
