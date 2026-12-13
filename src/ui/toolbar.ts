@@ -1,0 +1,76 @@
+import { fmtEur, fmtKw, t } from "../i18n";
+import type { GameState } from "../sim/state";
+import { CATALOG, CATEGORIES, itemKeys, type CatalogItem } from "./catalog";
+import { el } from "./dom";
+import { ICONS } from "./icons";
+import type { Tool } from "./tool";
+import { shortCard, showTip } from "./tooltip";
+
+function sameTool(a: Tool, b: Tool): boolean {
+  return a.kind === b.kind && (a.kind !== "build" || (b.kind === "build" && a.item === b.item));
+}
+
+export function mountToolbar(
+  root: HTMLElement,
+  getState: () => GameState,
+  onTool: (tool: Tool) => void,
+  onGrid: () => void,
+): { update(tool: Tool): void } {
+  const toolButtons: { tool: Tool; b: HTMLButtonElement }[] = [];
+  const itemButtons: { item: CatalogItem; b: HTMLButtonElement }[] = [];
+
+  const tools = el("div", "group tools");
+  for (const [tool, icon, key] of [
+    [{ kind: "select" }, "select", "tool.select"],
+    [{ kind: "demolish" }, "demolish", "tool.demolish"],
+  ] as const) {
+    const b = el("button", "tool");
+    b.type = "button";
+    b.innerHTML = ICONS[icon];
+    b.title = t(key);
+    b.setAttribute("aria-label", t(key));
+    b.addEventListener("click", () => onTool(tool));
+    tools.append(b);
+    toolButtons.push({ tool, b });
+  }
+  root.append(tools);
+
+  for (const cat of CATEGORIES) {
+    const group = el("div", "group");
+    group.append(el("div", "dim title", t(`cat.${cat}`)));
+    const list = el("div", "items");
+    for (const item of CATALOG.filter((i) => i.category === cat)) {
+      const b = el("button", "item");
+      b.type = "button";
+      const icon = el("span", "icon");
+      icon.innerHTML = ICONS[item.icon];
+      const text = el("span", "text");
+      const facts = [fmtEur(item.price)];
+      if (item.kw > 0) facts.push((item.id === "grid" ? "+" : "") + fmtKw(item.kw));
+      if (item.u !== null) facts.push(`${item.u}U`);
+      text.append(el("span", "name", t(itemKeys(item.id).name)), el("span", "dim facts", facts.join(" · ")));
+      b.append(icon, text);
+      b.addEventListener("click", () => {
+        if (item.id === "grid") onGrid();
+        else onTool({ kind: "build", item: item.id });
+      });
+      b.addEventListener("mousemove", (e) => showTip(shortCard(item), e.clientX, e.clientY));
+      b.addEventListener("mouseleave", () => showTip(null, 0, 0));
+      list.append(b);
+      itemButtons.push({ item, b });
+    }
+    group.append(list);
+    root.append(group);
+  }
+
+  return {
+    update(tool: Tool) {
+      const cash = getState().cash;
+      for (const { tool: v, b } of toolButtons) b.classList.toggle("on", sameTool(v, tool));
+      for (const { item, b } of itemButtons) {
+        b.classList.toggle("on", tool.kind === "build" && tool.item === item.id);
+        b.classList.toggle("poor", cash < item.price);
+      }
+    },
+  };
+}

@@ -3,6 +3,7 @@ import { fmtClock, fmtEur, fmtKw, fmtPct, fmtTemp, t, type Key } from "../i18n";
 import { airTemp } from "../sim/heat";
 import { usedKw } from "../sim/power";
 import type { GameState } from "../sim/state";
+import { el } from "./dom";
 import { ICONS } from "./icons";
 
 const SPEED_UI: Record<number, { icon: keyof typeof ICONS; title: Key }> = {
@@ -11,13 +12,6 @@ const SPEED_UI: Record<number, { icon: keyof typeof ICONS; title: Key }> = {
   4: { icon: "speed4", title: "top.speed4" },
   16: { icon: "speed16", title: "top.speed16" },
 };
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
 
 function labelled(parent: HTMLElement, key: Key): HTMLSpanElement {
   const wrap = el("span", "stat");

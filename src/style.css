@@ -97,3 +97,34 @@ html, body {
 .gauge > i.alert { background: var(--alert); }
 .speeds button:focus { outline: none; }
 .speeds button:focus-visible { outline: 1px solid var(--cold); outline-offset: 1px; }
+
+#bottom { display: flex; align-items: stretch; gap: 0; overflow-x: auto; overflow-y: hidden; }
+#bottom .group { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 12px; border-right: 1px solid var(--line); }
+#bottom .tools { flex-direction: row; align-items: center; gap: 6px; }
+#bottom .items { display: flex; gap: 6px; }
+#bottom button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 10px 0 6px;
+  color: var(--txt);
+  background: none;
+  border: 1px solid var(--line2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#bottom button.tool { width: 44px; padding: 0; justify-content: center; }
+#bottom button:hover { border-color: var(--dim); }
+#bottom button.on { border-color: var(--cold); color: var(--cold); }
+#bottom button.poor { color: var(--dim); }
+#bottom button:focus { outline: none; }
+#bottom button:focus-visible { outline: 1px solid var(--cold); outline-offset: 1px; }
+#bottom .text { display: flex; flex-direction: column; line-height: 1.3; white-space: nowrap; }
+#bottom .icon { display: grid; place-items: center; }
+
+.card { display: flex; flex-direction: column; gap: 2px; }
+.card .role { margin-bottom: 4px; }
+.row { display: flex; justify-content: space-between; gap: 12px; }
+.cold { color: var(--cold); }

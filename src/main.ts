@@ -3,13 +3,18 @@ import { advanceClock } from "./loop";
 import { clampCamera, fitCamera, pan, zoomAt, type Camera } from "./render/camera";
 import { PALETTE } from "./render/palette";
 import { drawRoom } from "./render/room";
+import { buyGridUpgrade } from "./sim/actions";
+import { pushLog } from "./sim/log";
 import { createGameState } from "./sim/state";
 import { step } from "./sim/step";
+import type { Tool } from "./ui/tool";
+import { mountToolbar } from "./ui/toolbar";
 import { mountTopbar } from "./ui/topbar";
 
 const state = createGameState();
 const room = state.site.rooms[0]!;
 let speed = 1;
+let tool: Tool = { kind: "select" };
 let acc = 0;
 
 const canvas = document.getElementById("room") as HTMLCanvasElement;
@@ -37,6 +42,25 @@ const topbar = mountTopbar(document.getElementById("top")!, () => state, (s) => 
   topbar.update(speed);
 });
 
+function refresh(): void {
+  topbar.update(speed);
+  toolbar.update(tool);
+}
+
+const toolbar = mountToolbar(
+  document.getElementById("bottom")!,
+  () => state,
+  (t) => {
+    tool = t;
+    refresh();
+  },
+  () => {
+    const r = buyGridUpgrade(state);
+    if (!r.ok) pushLog(state, r.reason);
+    refresh();
+  },
+);
+
 let drag: { x: number; y: number } | null = null;
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("mousedown", (e) => {
@@ -59,10 +83,15 @@ canvas.addEventListener("wheel", (e) => {
   userMoved = true;
 }, { passive: false });
 window.addEventListener("keydown", (e) => {
+  if (e.code === "Escape") {
+    tool = { kind: "select" };
+    refresh();
+    return;
+  }
   if (e.code !== "Space") return;
   e.preventDefault();
   speed = speed === 0 ? 1 : 0;
-  topbar.update(speed);
+  refresh();
 });
 
 if (import.meta.env.DEV) (window as unknown as { state: typeof state }).state = state;
@@ -83,9 +112,9 @@ function frame(now: number): void {
   uiTimer += dt;
   if (uiTimer >= 0.2) {
     uiTimer = 0;
-    topbar.update(speed);
+    refresh();
   }
   requestAnimationFrame(frame);
 }
-topbar.update(speed);
+refresh();
 requestAnimationFrame(frame);
