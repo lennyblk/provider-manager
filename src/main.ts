@@ -1,14 +1,17 @@
 import "./style.css";
+import { setLang, type Lang } from "./i18n";
 import { advanceClock } from "./loop";
 import { clampCamera, fitCamera, pan, toTile, zoomAt, type Camera } from "./render/camera";
 import { drawEquipment, drawGhost } from "./render/equipment";
 import { PALETTE } from "./render/palette";
 import { drawRoom } from "./render/room";
-import { buyGridUpgrade, objectAt } from "./sim/actions";
+import { buyGridUpgrade, objectAt, removeServer } from "./sim/actions";
 import { pushLog } from "./sim/log";
 import { createGameState } from "./sim/state";
 import { step } from "./sim/step";
 import { CATALOG } from "./ui/catalog";
+import { mountLeftPanel } from "./ui/leftpanel";
+import { mountRightPanel } from "./ui/rightpanel";
 import { applyTool, previewTool, type Tool } from "./ui/tool";
 import { shortCard, showTip } from "./ui/tooltip";
 import { mountToolbar } from "./ui/toolbar";
@@ -50,7 +53,21 @@ const topbar = mountTopbar(document.getElementById("top")!, () => state, (s) => 
 function refresh(): void {
   topbar.update(speed);
   toolbar.update(tool);
+  left.update();
+  right.update();
 }
+
+const left = mountLeftPanel(
+  document.getElementById("left")!,
+  () => state,
+  () => selectedId,
+  (rackId, serverId) => {
+    const rack = room.racks.find((r) => r.id === rackId);
+    if (rack) removeServer(state, rack, serverId);
+    refresh();
+  },
+);
+const right = mountRightPanel(document.getElementById("right")!, () => state);
 
 const toolbar = mountToolbar(
   document.getElementById("bottom")!,
@@ -131,7 +148,7 @@ window.addEventListener("keydown", (e) => {
   refresh();
 });
 
-if (import.meta.env.DEV) (window as unknown as { state: typeof state }).state = state;
+if (import.meta.env.DEV) Object.assign(window, { state, setLang: (l: Lang) => setLang(l) });
 
 let last = performance.now();
 let uiTimer = 0;

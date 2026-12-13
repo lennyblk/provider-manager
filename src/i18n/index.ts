@@ -14,6 +14,7 @@ function makeFormats(l: Lang) {
   const loc = LOCALES[l];
   return {
     eur: new Intl.NumberFormat(loc, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }),
+    eurRate: new Intl.NumberFormat(loc, { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
     kw: new Intl.NumberFormat(loc, { maximumFractionDigits: 2 }),
     temp: new Intl.NumberFormat(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
     pct: new Intl.NumberFormat(loc, { style: "percent", maximumFractionDigits: 0 }),
@@ -35,6 +36,11 @@ export function t(key: Key): string {
 
 export function fmtEur(v: number): string {
   return fmt.eur.format(v);
+}
+
+// A cost or income per game hour, with cents.
+export function fmtEurRate(v: number): string {
+  return `${fmt.eurRate.format(v)}${DICTS[lang]["unit.perHour"]}`;
 }
 
 export function fmtKw(v: number): string {

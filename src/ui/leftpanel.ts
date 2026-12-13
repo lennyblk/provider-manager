@@ -1,0 +1,119 @@
+import { CONFIG } from "../data/config";
+import { CLIM, RACK, SERVERS } from "../data/equipment";
+import { fmtEur, fmtEurRate, fmtKw, fmtTemp, t } from "../i18n";
+import { isThrottled, tileTemp } from "../sim/heat";
+import { rackKw, rackU } from "../sim/power";
+import type { Clim, GameState, Rack, Room } from "../sim/state";
+import { itemKeys } from "./catalog";
+import { el, row } from "./dom";
+import { resolveSelection, roomSummary } from "./selection";
+
+function section(title: string): HTMLElement {
+  const s = el("section");
+  s.append(el("h2", "dim", title));
+  return s;
+}
+
+function summary(state: GameState, room: Room): HTMLElement {
+  const sum = roomSummary(state, room);
+  const s = section(t("panel.room"));
+  s.append(
+    row(t("room.racks"), String(sum.racks)),
+    row(t("item.web.name"), String(sum.servers.web)),
+    row(t("item.storage.name"), String(sum.servers.storage)),
+    row(t("item.gpu.name"), String(sum.servers.gpu)),
+    row(t("room.clims"), String(sum.clims)),
+    row(t("room.cooling"), `${fmtKw(sum.coolingKw)} / ${fmtKw(sum.coolingCapKw)}`, "cold"),
+    row(t("top.power"), `${fmtKw(sum.usedKw)} / ${fmtKw(sum.capKw)}`),
+    row(t("card.elec"), fmtEurRate(sum.elecPerHour)),
+  );
+  return s;
+}
+
+function rackCard(room: Room, rack: Rack): HTMLElement[] {
+  const kw = rackKw(rack);
+  const hot = isThrottled(room, rack);
+  const used = rackU(rack);
+  const out: HTMLElement[] = [
+    el("div", "hi", t(itemKeys("rack").name)),
+    el("p", "desc", t(itemKeys("rack").desc)),
+    row(t("card.u"), `${used}U / ${RACK.u}U`),
+    row(t("card.kw"), fmtKw(kw)),
+    row(t("card.heat"), fmtKw(kw), kw > 0 ? "heat" : "hi"),
+    row(t("card.temp"), fmtTemp(tileTemp(room, rack.x, rack.y)), hot ? "alert" : "hi"),
+    row(t("card.state"), t(hot ? "card.throttled" : "card.ok"), hot ? "alert" : "cold"),
+    row(t("card.elec"), fmtEurRate(kw * CONFIG.kwhPrice)),
+    row(t("card.earns"), "—"),
+  ];
+  // U by U, top of the rack first: one line per server, then the free space.
+  const view = el("div", "uview");
+  let u = 0;
+  const lines: HTMLElement[] = [];
+  for (const s of rack.servers) {
+    const spec = SERVERS[s.kind];
+    const line = el("div", `uline ${s.kind}`);
+    const label = spec.u > 1 ? `U${u + 1}–${u + spec.u}` : `U${u + 1}`;
+    u += spec.u;
+    line.append(el("span", "dim ulabel", label), el("span", "uname", t(itemKeys(s.kind).name)));
+    const sub = el("div", "usub");
+    sub.append(el("span", "dim", `${t("card.client")} ${t("card.free")}`));
+    const b = el("button", "remove", `${t("card.remove")} +${fmtEur(spec.price * CONFIG.refundRatio)}`);
+    b.type = "button";
+    b.dataset.rack = String(rack.id);
+    b.dataset.server = String(s.id);
+    sub.append(b);
+    line.append(sub);
+    lines.push(line);
+  }
+  if (u < RACK.u) {
+    const free = el("div", "uline free");
+    free.append(el("span", "dim ulabel", `U${u + 1}–${RACK.u}`), el("span", "dim", t("card.free")));
+    lines.push(free);
+  }
+  view.append(...lines.reverse());
+  out.push(view);
+  return out;
+}
+
+function climCard(clim: Clim): HTMLElement[] {
+  return [
+    el("div", "hi", t(itemKeys("clim").name)),
+    el("p", "desc", t(itemKeys("clim").desc)),
+    row(t("card.removed"), `${fmtKw(clim.removedKw)} / ${fmtKw(CLIM.coolKw)}`, "cold"),
+    row(t("card.range"), `${CLIM.range} ${t("unit.tiles")}`),
+    row(t("card.kw"), fmtKw(CLIM.kw)),
+    row(t("card.elec"), fmtEurRate(CLIM.kw * CONFIG.kwhPrice)),
+  ];
+}
+
+export function mountLeftPanel(
+  root: HTMLElement,
+  getState: () => GameState,
+  getSelected: () => number | null,
+  onRemoveServer: (rackId: number, serverId: number) => void,
+): { update(): void } {
+  // mousedown, not click: the panel is rebuilt several times a second and a
+  // click whose press and release land on two different builds is lost.
+  root.addEventListener("mousedown", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button.remove");
+    if (!b || e.button !== 0) return;
+    onRemoveServer(Number(b.dataset.rack), Number(b.dataset.server));
+  });
+  let last = "";
+  return {
+    update() {
+      const state = getState();
+      const room = state.site.rooms[0]!;
+      const next = el("div");
+      next.append(summary(state, room));
+      const sel = section(t("panel.selected"));
+      const target = resolveSelection(room, getSelected());
+      if (!target) sel.append(el("p", "dim", t("panel.none")));
+      else sel.append(...(target.kind === "rack" ? rackCard(room, target.rack) : climCard(target.clim)));
+      next.append(sel);
+      if (next.innerHTML === last) return;
+      last = next.innerHTML;
+      root.replaceChildren(...next.childNodes);
+    },
+  };
+}

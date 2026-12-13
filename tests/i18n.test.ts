@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "vitest";
-import { fmtClock, fmtEur, fmtKw, fmtPct, fmtTemp, setLang, t } from "../src/i18n";
+import { fmtClock, fmtEur, fmtEurRate, fmtKw, fmtPct, fmtTemp, setLang, t } from "../src/i18n";
 import { fr } from "../src/i18n/fr";
 import { en } from "../src/i18n/en";
 
@@ -52,4 +52,11 @@ test("percentages follow the language", () => {
   expect(norm(fmtPct(50))).toBe("50 %");
   setLang("en");
   expect(fmtPct(50)).toBe("50%");
+});
+
+test("hourly costs keep cents, so small bills do not round to zero", () => {
+  setLang("fr");
+  expect(norm(fmtEurRate(0.9))).toBe("0,90 €/h");
+  setLang("en");
+  expect(fmtEurRate(1.602)).toBe("€1.60/h");
 });
