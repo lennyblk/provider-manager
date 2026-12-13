@@ -5,7 +5,7 @@ export const CONFIG = {
   heatCell: 2,
   network: { w: 4, h: 6 },
   startCapKw: 48,
-  startCash: 25000,
+  startCash: 100000,
   startReputation: 50,
   kwhPrice: 0.18,
   refundRatio: 0.5,
