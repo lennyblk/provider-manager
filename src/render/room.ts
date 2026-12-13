@@ -4,11 +4,10 @@ import type { Room } from "../sim/state";
 import { TILE, toScreen, type Camera } from "./camera";
 import { FONT, PALETTE as P } from "./palette";
 
-const HEAT_FROM = 26;
-
 export function drawRoom(ctx: CanvasRenderingContext2D, room: Room, cam: Camera): void {
   const ts = TILE * cam.zoom;
   const throttle = CONFIG.heat.throttleC;
+  const from = CONFIG.display.heatFromC;
 
   for (let y = 0; y < room.h; y++) {
     for (let x = 0; x < room.w; x++) {
@@ -16,9 +15,9 @@ export function drawRoom(ctx: CanvasRenderingContext2D, room: Room, cam: Camera)
       const temp = room.temp[y * room.w + x]!;
       ctx.fillStyle = P.floor;
       ctx.fillRect(sx, sy, ts, ts);
-      if (temp > HEAT_FROM) {
+      if (temp > from) {
         const hot = temp > throttle;
-        ctx.globalAlpha = hot ? 0.35 : Math.min(0.5, ((temp - HEAT_FROM) / (throttle - HEAT_FROM)) * 0.5);
+        ctx.globalAlpha = hot ? 0.35 : Math.min(0.5, ((temp - from) / (throttle - from)) * 0.5);
         ctx.fillStyle = hot ? P.alert : P.heat;
         ctx.fillRect(sx, sy, ts, ts);
         ctx.globalAlpha = 1;

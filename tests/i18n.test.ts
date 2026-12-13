@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "vitest";
-import { fmtClock, fmtEur, fmtKw, fmtTemp, setLang, t } from "../src/i18n";
+import { fmtClock, fmtEur, fmtKw, fmtPct, fmtTemp, setLang, t } from "../src/i18n";
 import { fr } from "../src/i18n/fr";
 import { en } from "../src/i18n/en";
 
@@ -45,4 +45,11 @@ describe("en", () => {
 
 test("both dictionaries have the same keys", () => {
   expect(Object.keys(en).sort()).toEqual(Object.keys(fr).sort());
+});
+
+test("percentages follow the language", () => {
+  setLang("fr");
+  expect(norm(fmtPct(50))).toBe("50 %");
+  setLang("en");
+  expect(fmtPct(50)).toBe("50%");
 });

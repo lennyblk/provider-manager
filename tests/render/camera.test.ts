@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { fitCamera, pan, toScreen, toTile, zoomAt, type Camera } from "../../src/render/camera";
+import { clampCamera, fitCamera, pan, toScreen, toTile, zoomAt, type Camera } from "../../src/render/camera";
 import { createRoom } from "../../src/sim/state";
 
 test("screen and tile coordinates round-trip", () => {
@@ -35,4 +35,27 @@ test("fit shows the whole room", () => {
   expect(y0).toBeGreaterThanOrEqual(0);
   expect(x1).toBeLessThanOrEqual(1200);
   expect(y1).toBeLessThanOrEqual(800);
+});
+
+test("the room can never be dragged fully off screen", () => {
+  const room = createRoom(1);
+  const view = { w: 1200, h: 800 };
+  for (const [dx, dy] of [[1e5, 0], [-1e5, 0], [0, 1e5], [0, -1e5]] as const) {
+    const cam = clampCamera(pan(fitCamera(view.w, view.h, room), dx, dy), view.w, view.h, room);
+    const [x0, y0] = toScreen(cam, 0, 0);
+    const [x1, y1] = toScreen(cam, room.w, room.h);
+    expect(x1).toBeGreaterThan(0);
+    expect(y1).toBeGreaterThan(0);
+    expect(x0).toBeLessThan(view.w);
+    expect(y0).toBeLessThan(view.h);
+    // at least two tiles of the room stay visible on each axis
+    expect(Math.min(x1, view.w) - Math.max(x0, 0)).toBeGreaterThanOrEqual(2 * 40 * cam.zoom - 1e-9);
+    expect(Math.min(y1, view.h) - Math.max(y0, 0)).toBeGreaterThanOrEqual(2 * 40 * cam.zoom - 1e-9);
+  }
+});
+
+test("clamping leaves a camera inside bounds untouched", () => {
+  const room = createRoom(1);
+  const cam = fitCamera(1200, 800, room);
+  expect(clampCamera(cam, 1200, 800, room)).toEqual(cam);
 });

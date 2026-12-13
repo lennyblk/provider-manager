@@ -1,5 +1,5 @@
 import { CONFIG } from "../data/config";
-import { fmtClock, fmtEur, fmtKw, fmtTemp, t, type Key } from "../i18n";
+import { fmtClock, fmtEur, fmtKw, fmtPct, fmtTemp, t, type Key } from "../i18n";
 import { airTemp } from "../sim/heat";
 import { usedKw } from "../sim/power";
 import type { GameState } from "../sim/state";
@@ -66,12 +66,13 @@ export function mountTopbar(
       power.textContent = `${fmtKw(used)} / ${fmtKw(s.site.capKw)}`;
       const ratio = s.site.capKw > 0 ? used / s.site.capKw : 0;
       gaugeFill.style.width = `${Math.min(100, ratio * 100)}%`;
-      gaugeFill.classList.toggle("alert", ratio > 0.9);
+      gaugeFill.classList.toggle("alert", ratio > CONFIG.display.powerAlertRatio);
       const room = s.site.rooms[0];
       const a = room ? airTemp(room) : CONFIG.heat.ambient;
       air.textContent = fmtTemp(a);
-      air.className = a > 30 ? "alert" : a > 26 ? "heat" : "hi";
-      rep.textContent = `${Math.round(s.reputation)} %`;
+      const d = CONFIG.display;
+      air.className = a > d.airAlertC ? "alert" : a > d.airWarnC ? "heat" : "hi";
+      rep.textContent = fmtPct(s.reputation);
     },
   };
 }

@@ -1,6 +1,6 @@
 import "./style.css";
 import { advanceClock } from "./loop";
-import { fitCamera, pan, zoomAt, type Camera } from "./render/camera";
+import { clampCamera, fitCamera, pan, zoomAt, type Camera } from "./render/camera";
 import { PALETTE } from "./render/palette";
 import { drawRoom } from "./render/room";
 import { createGameState } from "./sim/state";
@@ -27,7 +27,7 @@ function resize(): void {
   canvas.width = Math.round(viewW * dpr);
   canvas.height = Math.round(viewH * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (!userMoved) cam = fitCamera(viewW, viewH, room);
+  cam = userMoved ? clampCamera(cam, viewW, viewH, room) : fitCamera(viewW, viewH, room);
 }
 window.addEventListener("resize", resize);
 resize();
@@ -47,7 +47,7 @@ canvas.addEventListener("mousedown", (e) => {
 });
 window.addEventListener("mousemove", (e) => {
   if (!drag) return;
-  cam = pan(cam, e.clientX - drag.x, e.clientY - drag.y);
+  cam = clampCamera(pan(cam, e.clientX - drag.x, e.clientY - drag.y), viewW, viewH, room);
   drag = { x: e.clientX, y: e.clientY };
   userMoved = true;
 });
@@ -55,7 +55,7 @@ window.addEventListener("mouseup", () => { drag = null; });
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
   const rect = canvas.getBoundingClientRect();
-  cam = zoomAt(cam, e.clientX - rect.left, e.clientY - rect.top, e.deltaY < 0 ? 1.1 : 1 / 1.1);
+  cam = clampCamera(zoomAt(cam, e.clientX - rect.left, e.clientY - rect.top, e.deltaY < 0 ? 1.1 : 1 / 1.1), viewW, viewH, room);
   userMoved = true;
 }, { passive: false });
 window.addEventListener("keydown", (e) => {

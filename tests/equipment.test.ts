@@ -22,3 +22,9 @@ test("config holds the design's starting values", () => {
   expect(CONFIG.speeds).toEqual([0, 1, 4, 16]);
   expect(CONFIG.heat).toEqual({ ambient: 24, start: 24, src: 0.25, diff: 0.12, leak: 0.003, pull: 0.3, climTarget: 18, throttleC: 35 });
 });
+
+test("display thresholds and timing live in config", () => {
+  expect(CONFIG.startMinute).toBe(480);
+  expect(CONFIG.maxFrameDt).toBe(0.1);
+  expect(CONFIG.display).toEqual({ heatFromC: 26, airWarnC: 26, airAlertC: 30, powerAlertRatio: 0.9 });
+});

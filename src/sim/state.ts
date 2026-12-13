@@ -60,7 +60,7 @@ export function createRoom(id: number): Room {
 
 export function createGameState(): GameState {
   return {
-    minute: 8 * 60,
+    minute: CONFIG.startMinute,
     cash: CONFIG.startCash,
     reputation: CONFIG.startReputation,
     site: { capKw: CONFIG.startCapKw, rooms: [createRoom(1)] },

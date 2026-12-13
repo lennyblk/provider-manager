@@ -24,6 +24,16 @@ export function fitCamera(viewW: number, viewH: number, room: Room): Camera {
   };
 }
 
+// Keeps at least two tiles of the room on screen on each axis, so the player
+// can never drag it out of sight.
+export function clampCamera(cam: Camera, viewW: number, viewH: number, room: Room): Camera {
+  const ts = TILE * cam.zoom;
+  const keep = 2 * ts;
+  const x = Math.min(viewW - keep, Math.max(keep - room.w * ts, cam.x));
+  const y = Math.min(viewH - keep, Math.max(keep - room.h * ts, cam.y));
+  return x === cam.x && y === cam.y ? cam : { x, y, zoom: cam.zoom };
+}
+
 export function toScreen(cam: Camera, tx: number, ty: number): [number, number] {
   return [cam.x + tx * TILE * cam.zoom, cam.y + ty * TILE * cam.zoom];
 }

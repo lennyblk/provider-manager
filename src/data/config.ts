@@ -4,7 +4,9 @@ export const CONFIG = {
   startCash: 25000,
   startReputation: 50,
   kwhPrice: 0.18,
+  startMinute: 8 * 60,
   minutesPerRealSecond: 4,
+  maxFrameDt: 0.1,
   speeds: [0, 1, 4, 16],
   maxStepsPerFrame: 128,
   heat: {
@@ -16,5 +18,11 @@ export const CONFIG = {
     pull: 0.3,
     climTarget: 18,
     throttleC: 35,
+  },
+  display: {
+    heatFromC: 26,
+    airWarnC: 26,
+    airAlertC: 30,
+    powerAlertRatio: 0.9,
   },
 } as const;

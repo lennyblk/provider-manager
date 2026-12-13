@@ -16,6 +16,7 @@ function makeFormats(l: Lang) {
     eur: new Intl.NumberFormat(loc, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }),
     kw: new Intl.NumberFormat(loc, { maximumFractionDigits: 2 }),
     temp: new Intl.NumberFormat(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+    pct: new Intl.NumberFormat(loc, { style: "percent", maximumFractionDigits: 0 }),
   };
 }
 
@@ -42,6 +43,11 @@ export function fmtKw(v: number): string {
 
 export function fmtTemp(v: number): string {
   return `${fmt.temp.format(v)} °C`;
+}
+
+// v is a percentage (0-100), e.g. reputation.
+export function fmtPct(v: number): string {
+  return fmt.pct.format(v / 100);
 }
 
 export function fmtClock(minutes: number): string {
