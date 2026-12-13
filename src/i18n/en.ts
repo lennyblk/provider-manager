@@ -41,6 +41,7 @@ export const en: Record<Key, string> = {
   "refuse.power": "not enough power",
   "refuse.no-rack": "a server needs a rack",
   "refuse.rack-full": "rack full (42U)",
+  "log.rack": "rack #{n}",
   "log.rack-hot": "above 35 °C, throttled",
   "log.rack-ok": "back under 35 °C",
   "card.price": "price",

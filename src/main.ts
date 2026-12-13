@@ -9,7 +9,7 @@ import { buyGridUpgrade, objectAt, removeServer } from "./sim/actions";
 import { pushLog } from "./sim/log";
 import { createGameState } from "./sim/state";
 import { step } from "./sim/step";
-import { CATALOG } from "./ui/catalog";
+import { placedItem } from "./ui/catalog";
 import { mountLeftPanel } from "./ui/leftpanel";
 import { mountRightPanel } from "./ui/rightpanel";
 import { applyTool, previewTool, type Tool } from "./ui/tool";
@@ -91,7 +91,7 @@ function tileAt(e: MouseEvent): [number, number] {
 // Short card for the equipment under the pointer, select tool only.
 function updateHoverTip(): void {
   const at = hover && tool.kind === "select" ? objectAt(room, hover.x, hover.y) : null;
-  const item = at && CATALOG.find((i) => i.id === at.kind);
+  const item = at && placedItem(at);
   showTip(item ? shortCard(item) : null, hover?.sx ?? 0, hover?.sy ?? 0);
 }
 

@@ -86,6 +86,12 @@ function climCard(clim: Clim): HTMLElement[] {
   ];
 }
 
+// A remove acts on the press; the second press of a double click would hit the
+// next server, which has just moved under the pointer.
+export function isRemovePress(e: { button: number; detail: number }): boolean {
+  return e.button === 0 && e.detail <= 1;
+}
+
 export function mountLeftPanel(
   root: HTMLElement,
   getState: () => GameState,
@@ -96,7 +102,7 @@ export function mountLeftPanel(
   // click whose press and release land on two different builds is lost.
   root.addEventListener("mousedown", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button.remove");
-    if (!b || e.button !== 0) return;
+    if (!b || !isRemovePress(e)) return;
     onRemoveServer(Number(b.dataset.rack), Number(b.dataset.server));
   });
   let last = "";

@@ -39,6 +39,7 @@ export const fr = {
   "refuse.power": "puissance insuffisante",
   "refuse.no-rack": "il faut une baie pour poser un serveur",
   "refuse.rack-full": "baie pleine (42U)",
+  "log.rack": "baie n°{n}",
   "log.rack-hot": "au-dessus de 35 °C, bridée",
   "log.rack-ok": "revenue sous 35 °C",
   "card.price": "prix",

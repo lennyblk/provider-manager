@@ -1,11 +1,12 @@
-import { fmtClock, t, type Key } from "../i18n";
+import { fmtClock, t } from "../i18n";
 import type { GameState, LogEntry } from "../sim/state";
 import { el } from "./dom";
 
-function text(e: LogEntry): { key: Key; cls: string; prefix: string } {
-  if (e.code === "rack-hot") return { key: "log.rack-hot", cls: "alert", prefix: `${t("item.rack.name")} ${e.ref} · ` };
-  if (e.code === "rack-ok") return { key: "log.rack-ok", cls: "cold", prefix: `${t("item.rack.name")} ${e.ref} · ` };
-  return { key: `refuse.${e.code}`, cls: "heat", prefix: "" };
+export function logLine(e: LogEntry): { text: string; cls: string } {
+  const rack = () => t("log.rack").replace("{n}", String(e.ref));
+  if (e.code === "rack-hot") return { text: `${rack()} · ${t("log.rack-hot")}`, cls: "alert" };
+  if (e.code === "rack-ok") return { text: `${rack()} · ${t("log.rack-ok")}`, cls: "cold" };
+  return { text: t(`refuse.${e.code}`), cls: "heat" };
 }
 
 export function mountRightPanel(root: HTMLElement, getState: () => GameState): { update(): void } {
@@ -24,9 +25,9 @@ export function mountRightPanel(root: HTMLElement, getState: () => GameState): {
       shown = log.length;
       lastEntry = newest;
       const lines = [...log].reverse().map((e) => {
-        const m = text(e);
+        const m = logLine(e);
         const line = el("div", "logline");
-        line.append(el("span", "dim", fmtClock(e.minute)), el("span", m.cls, m.prefix + t(m.key)));
+        line.append(el("span", "dim", fmtClock(e.minute)), el("span", m.cls, m.text));
         return line;
       });
       list.replaceChildren(...lines);

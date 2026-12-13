@@ -1,5 +1,7 @@
 import { CLIM, GRID_UPGRADE, RACK, SERVERS } from "../data/equipment";
 import type { Key } from "../i18n";
+import type { Placed } from "../sim/actions";
+import { rackKw, rackU } from "../sim/power";
 import type { ICONS } from "./icons";
 
 export type ItemId = "rack" | "web" | "storage" | "gpu" | "clim" | "grid";
@@ -40,4 +42,12 @@ export const CATALOG: readonly CatalogItem[] = [
 
 export function itemKeys(id: ItemId): { name: Key; role: Key; desc: Key } {
   return { name: `item.${id}.name`, role: `item.${id}.role`, desc: `item.${id}.desc` };
+}
+
+// Catalog entry for equipment already placed, with a rack's live load.
+export function placedItem(p: Placed): CatalogItem {
+  const base = CATALOG.find((i) => i.id === p.kind)!;
+  if (p.kind === "clim") return base;
+  const kw = rackKw(p.rack);
+  return { ...base, u: rackU(p.rack), kw, heatKw: kw };
 }
