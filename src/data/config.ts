@@ -5,6 +5,7 @@ export const CONFIG = {
   startReputation: 50,
   kwhPrice: 0.18,
   refundRatio: 0.5,
+  logMax: 100,
   startMinute: 8 * 60,
   minutesPerRealSecond: 4,
   maxFrameDt: 0.1,

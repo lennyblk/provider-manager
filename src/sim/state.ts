@@ -15,12 +15,14 @@ export interface Rack {
   x: number;
   y: number;
   servers: Server[];
+  hot: boolean; // last known throttled state, to log only changes
 }
 
 export interface Clim {
   id: number;
   x: number;
   y: number;
+  removedKw: number; // heat removed during the last step, in kW
 }
 
 export interface Room {
@@ -34,6 +36,14 @@ export interface Room {
   clims: Clim[];
 }
 
+export type LogCode = Refusal | "rack-hot" | "rack-ok";
+
+export interface LogEntry {
+  minute: number;
+  code: LogCode;
+  ref: number; // id of the object concerned, 0 if none
+}
+
 export interface Site {
   capKw: number;
   rooms: Room[];
@@ -45,6 +55,7 @@ export interface GameState {
   reputation: number;
   site: Site;
   nextId: number;
+  log: LogEntry[];
 }
 
 export function createRoom(id: number): Room {
@@ -68,5 +79,6 @@ export function createGameState(): GameState {
     reputation: CONFIG.startReputation,
     site: { capKw: CONFIG.startCapKw, rooms: [createRoom(1)] },
     nextId: 2,
+    log: [],
   };
 }

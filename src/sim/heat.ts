@@ -51,8 +51,12 @@ function cool(room: Room, c: Clim): void {
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) total += want(N, w, c, x, y);
   }
-  if (total <= 0) return;
+  if (total <= 0) {
+    c.removedKw = 0;
+    return;
+  }
   const k = Math.min(1, (CLIM.coolKw * H.src) / total);
+  c.removedKw = (total * k) / H.src;
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) N[y * w + x]! -= want(N, w, c, x, y) * k;
   }

@@ -1,11 +1,21 @@
 import { CONFIG } from "../data/config";
-import { stepHeat } from "./heat";
+import { isThrottled, stepHeat } from "./heat";
+import { pushLog } from "./log";
 import { usedKw } from "./power";
 import type { GameState } from "./state";
 
 // Advance the game by one minute.
 export function step(state: GameState): void {
   state.minute += 1;
-  for (const room of state.site.rooms) stepHeat(room);
+  for (const room of state.site.rooms) {
+    stepHeat(room);
+    for (const rack of room.racks) {
+      const hot = isThrottled(room, rack);
+      if (hot !== rack.hot) {
+        rack.hot = hot;
+        pushLog(state, hot ? "rack-hot" : "rack-ok", rack.id);
+      }
+    }
+  }
   state.cash -= (usedKw(state.site) * CONFIG.kwhPrice) / 60;
 }

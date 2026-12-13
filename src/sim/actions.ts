@@ -38,7 +38,7 @@ export function placeRack(state: GameState, room: Room, x: number, y: number): A
   const no = checkPlaceRack(state, room, x, y);
   if (no) return refused(no);
   const id = state.nextId++;
-  room.racks.push({ id, x, y, servers: [] });
+  room.racks.push({ id, x, y, servers: [], hot: false });
   state.cash -= RACK.price;
   return { ok: true, id };
 }
@@ -51,7 +51,7 @@ export function placeClim(state: GameState, room: Room, x: number, y: number): A
   const no = checkPlaceClim(state, room, x, y);
   if (no) return refused(no);
   const id = state.nextId++;
-  room.clims.push({ id, x, y });
+  room.clims.push({ id, x, y, removedKw: 0 });
   state.cash -= CLIM.price;
   return { ok: true, id };
 }

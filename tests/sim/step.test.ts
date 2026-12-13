@@ -7,6 +7,7 @@ test("one game hour advances the clock and bills electricity", () => {
   s.site.rooms[0]!.racks.push({
     id: 99, x: 5, y: 5,
     servers: [1, 2, 3].map((id) => ({ id, kind: "web" as const, contractId: null })),
+    hot: false,
   });
   for (let i = 0; i < 60; i++) step(s);
   expect(s.minute).toBe(540);
@@ -16,7 +17,7 @@ test("one game hour advances the clock and bills electricity", () => {
 test("a step heats the room", () => {
   const s = createGameState();
   const room = s.site.rooms[0]!;
-  room.racks.push({ id: 99, x: 5, y: 5, servers: [{ id: 1, kind: "gpu", contractId: null }] });
+  room.racks.push({ id: 99, x: 5, y: 5, servers: [{ id: 1, kind: "gpu", contractId: null }], hot: false });
   step(s);
   expect(room.temp[5 * room.w + 5]).toBeGreaterThan(24);
 });

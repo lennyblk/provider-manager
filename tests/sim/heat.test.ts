@@ -7,7 +7,7 @@ import { CONFIG } from "../../src/data/config";
 
 let id = 1;
 function addRack(room: Room, x: number, y: number, kinds: ServerKind[]): Rack {
-  const r: Rack = { id: id++, x, y, servers: kinds.map((kind) => ({ id: id++, kind, contractId: null })) };
+  const r: Rack = { id: id++, x, y, servers: kinds.map((kind) => ({ id: id++, kind, contractId: null })), hot: false };
   room.racks.push(r);
   return r;
 }
@@ -31,14 +31,14 @@ test("a gpu rack without cooling overheats and throttles", () => {
 test("two clims keep the same rack under the throttle threshold", () => {
   const room = createRoom(1);
   const r = addRack(room, 10, 6, ["gpu", "gpu"]);
-  room.clims.push({ id: id++, x: 9, y: 6 }, { id: id++, x: 12, y: 6 });
+  room.clims.push({ id: id++, x: 9, y: 6, removedKw: 0 }, { id: id++, x: 12, y: 6, removedKw: 0 });
   run(room, 1080);
   expect(isThrottled(room, r)).toBe(false);
 });
 
 test("a clim never pushes a cool room below its target", () => {
   const room = createRoom(1);
-  room.clims.push({ id: id++, x: 10, y: 6 });
+  room.clims.push({ id: id++, x: 10, y: 6, removedKw: 0 });
   run(room, 2000);
   for (const v of room.temp) {
     expect(Number.isNaN(v)).toBe(false);
@@ -49,7 +49,7 @@ test("a clim never pushes a cool room below its target", () => {
 test("a clim removes at most its capacity per step", () => {
   const hot = () => { const r = createRoom(1); r.temp.fill(60); return r; };
   const withClim = hot();
-  withClim.clims.push({ id: id++, x: 10, y: 6 });
+  withClim.clims.push({ id: id++, x: 10, y: 6, removedKw: 0 });
   const without = hot();
   stepHeat(withClim);
   stepHeat(without);
@@ -63,7 +63,7 @@ test("heavy load with cooling settles without oscillating", () => {
   const room = createRoom(1);
   addRack(room, 9, 6, Array<ServerKind>(10).fill("gpu"));
   addRack(room, 10, 6, Array<ServerKind>(10).fill("gpu"));
-  room.clims.push({ id: id++, x: 8, y: 6 }, { id: id++, x: 11, y: 6 }, { id: id++, x: 9, y: 4 }, { id: id++, x: 10, y: 8 });
+  room.clims.push({ id: id++, x: 8, y: 6, removedKw: 0 }, { id: id++, x: 11, y: 6, removedKw: 0 }, { id: id++, x: 9, y: 4, removedKw: 0 }, { id: id++, x: 10, y: 8, removedKw: 0 });
   run(room, 9999);
   const before = Math.max(...room.temp);
   stepHeat(room);
@@ -88,4 +88,21 @@ test("air temperature is the mean of all tiles", () => {
   const room = createRoom(1);
   room.temp[0] = 24 + 240;
   expect(airTemp(room)).toBeCloseTo(25, 5);
+});
+
+test("a clim reports the heat it removed, never more than its capacity", () => {
+  const room = createRoom(1);
+  room.clims.push({ id: id++, x: 3, y: 3, removedKw: 0 });
+  run(room, 10);
+  const alone = room.clims[0]!.removedKw;
+  expect(alone).toBeGreaterThanOrEqual(0);
+  expect(alone).toBeLessThanOrEqual(CLIM.coolKw + 1e-4);
+
+  const busy = createRoom(1);
+  addRack(busy, 10, 6, ["gpu", "gpu", "gpu"]);
+  busy.clims.push({ id: id++, x: 11, y: 6, removedKw: 0 });
+  run(busy, 3000);
+  const c = busy.clims[0]!.removedKw;
+  expect(c).toBeGreaterThan(0);
+  expect(c).toBeLessThanOrEqual(CLIM.coolKw + 1e-4);
 });
