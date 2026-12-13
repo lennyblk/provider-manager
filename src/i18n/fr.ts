@@ -60,7 +60,7 @@ export const fr = {
   "cat.cooling": "froid",
   "cat.power": "énergie",
   "tool.select": "sélection (s ou échap)",
-  "tool.move": "déplacer (m)",
+  "tool.move": "déplacer (c)",
   "tool.demolish": "démolir, rembourse 50 % (x)",
   "refuse.outside": "hors de la salle",
   "refuse.occupied": "emplacement occupé",

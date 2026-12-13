@@ -13,12 +13,12 @@ import { fitText, roundRect } from "./shapes";
 export const SERVER_COLOR: Record<ServerKind, string> = { web: P.web, storage: P.storage, gpu: P.gpu };
 
 // Each server as a slice of the rack's height (0 = bottom, 1 = top), sized by its U.
-export function serverBands(rack: Rack): { kind: ServerKind; from: number; to: number }[] {
+export function serverBands(rack: Rack): { kind: ServerKind; from: number; to: number; contractId: number | null }[] {
   let u = 0;
   return rack.servers.map((s) => {
     const from = u / RACK.u;
     u += SERVERS[s.kind].u;
-    return { kind: s.kind, from, to: u / RACK.u };
+    return { kind: s.kind, from, to: u / RACK.u, contractId: s.contractId };
   });
 }
 
@@ -66,7 +66,7 @@ function pair(
   }
 }
 
-function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Camera, state: "none" | "hover" | "selected"): void {
+function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Camera, state: "none" | "hover" | "selected", clients: Map<number, string>): void {
   const ds = DOT * cam.zoom;
   const [x, y, w, h] = box(cam, rackRect(rack), 0.25);
   const hot = isThrottled(room, rack);
@@ -104,15 +104,34 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
   ctx.stroke();
   const inner = sh - 4;
   const gap = inner / RACK.u > 3 ? 1 : 0;
+  // a server under contract is solid and names its client; a free one is only outlined
   for (const b of serverBands(rack)) {
     const top = sy + 2 + inner * (1 - b.to);
     const bh = Math.max(1, inner * (b.to - b.from) - gap);
-    ctx.fillStyle = SERVER_COLOR[b.kind];
-    ctx.fillRect(sx + 2, top, sw - 4, bh);
+    const client = b.contractId === null ? undefined : clients.get(b.contractId);
+    const color = SERVER_COLOR[b.kind];
+    if (client !== undefined) {
+      ctx.fillStyle = color;
+      ctx.fillRect(sx + 2, top, sw - 4, bh);
+    } else {
+      ctx.globalAlpha = 0.18;
+      ctx.fillStyle = color;
+      ctx.fillRect(sx + 2, top, sw - 4, bh);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(sx + 2.5, top + 0.5, sw - 5, Math.max(0, bh - 1));
+    }
     if (text && bh >= fs + 2) {
-      ctx.fillStyle = P.bg;
+      ctx.fillStyle = client !== undefined ? P.bg : color;
       setFont(ctx, fs);
-      fitText(ctx, t(`short.${b.kind}`), sx + 2 + pad * 0.6, top + bh / 2, sw - 4 - pad);
+      const room = sw - 4 - pad;
+      const x0 = sx + 2 + pad * 0.6;
+      const kind = t(`short.${b.kind}`);
+      const full = client !== undefined ? `${kind} · ${client}` : kind;
+      if (ctx.measureText(full).width <= room) ctx.fillText(full, x0, top + bh / 2);
+      else if (client !== undefined) fitText(ctx, client, x0, top + bh / 2, room);
+      else fitText(ctx, kind, x0, top + bh / 2, room);
     }
   }
 }
@@ -181,9 +200,10 @@ export function drawEquipment(
   cam: Camera,
   selectedId: number | null,
   hoverId: number | null = null,
+  clients: Map<number, string> = new Map(), // contract id → client name
 ): void {
   const stateOf = (id: number) => (id === selectedId ? "selected" : id === hoverId ? "hover" : "none");
-  for (const r of room.racks) drawRack(ctx, room, r, cam, stateOf(r.id));
+  for (const r of room.racks) drawRack(ctx, room, r, cam, stateOf(r.id), clients);
   for (const c of room.clims) drawClim(ctx, c, cam, stateOf(c.id));
   for (const c of room.clims) {
     if (c.id === selectedId || c.id === hoverId) drawRange(ctx, cam, climRect(c));

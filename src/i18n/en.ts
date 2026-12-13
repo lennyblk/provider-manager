@@ -62,7 +62,7 @@ export const en: Record<Key, string> = {
   "cat.cooling": "cooling",
   "cat.power": "power",
   "tool.select": "select (s or esc)",
-  "tool.move": "move (m)",
+  "tool.move": "move (c)",
   "tool.demolish": "demolish, 50% refund (x)",
   "refuse.outside": "outside the room",
   "refuse.occupied": "spot taken",

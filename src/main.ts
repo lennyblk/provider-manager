@@ -4,7 +4,8 @@ import { advanceClock } from "./loop";
 import { clampCamera, pan, startCamera, toWorld, zoomAt, type Camera } from "./render/camera";
 import { drawEquipment, drawGhost } from "./render/equipment";
 import { PALETTE } from "./render/palette";
-import { drawFixtureGhost, drawRoom } from "./render/room";
+import { buildLinks, drawLinks, Requests } from "./render/links";
+import { drawFixtureGhost, drawFixtures, drawRoom } from "./render/room";
 import { buyGridUpgrade, checkMove, movableAt, movableRect, moveItem, objectAt, removeServer, type Movable } from "./sim/actions";
 import { usedKw } from "./sim/power";
 import { refuseOffer, signOffer } from "./sim/contracts";
@@ -33,6 +34,7 @@ let moving: { item: Movable; dx: number; dy: number } | null = null;
 const FLASH_MS = 1500;
 let lastCap = state.site.capKw;
 let flashAt = -Infinity;
+const requests = new Requests();
 
 const canvas = document.getElementById("room") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
@@ -168,7 +170,7 @@ canvas.addEventListener("wheel", (e) => {
   userMoved = true;
 }, { passive: false });
 window.addEventListener("keydown", (e) => {
-  const shortcut: Record<string, Tool> = { Escape: { kind: "select" }, KeyS: { kind: "select" }, KeyM: { kind: "move" }, KeyX: { kind: "demolish" } };
+  const shortcut: Record<string, Tool> = { Escape: { kind: "select" }, KeyS: { kind: "select" }, KeyC: { kind: "move" }, KeyX: { kind: "demolish" } };
   const next = shortcut[e.code];
   if (next && !e.metaKey && !e.ctrlKey && !e.altKey) {
     tool = next;
@@ -197,10 +199,15 @@ function frame(now: number): void {
   ctx.fillRect(0, 0, viewW, viewH);
   if (state.site.capKw > lastCap) flashAt = now;
   lastCap = state.site.capKw;
-  drawRoom(ctx, room, cam, state.site.capKw, usedKw(state.site), Math.max(0, 1 - (now - flashAt) / FLASH_MS));
+  drawRoom(ctx, room, cam);
   const under = hover ? objectAt(room, hover.x, hover.y) : null;
   const hoverId = under ? (under.kind === "rack" ? under.rack.id : under.clim.id) : null;
-  drawEquipment(ctx, room, cam, selectedId, hoverId);
+  const links = buildLinks(room);
+  requests.update(dt, speed, state, room, links);
+  drawLinks(ctx, cam, links);
+  requests.draw(ctx, cam, room);
+  drawFixtures(ctx, room, cam, state.site.capKw, usedKw(state.site), Math.max(0, 1 - (now - flashAt) / FLASH_MS));
+  drawEquipment(ctx, room, cam, selectedId, hoverId, new Map(state.contracts.map((c) => [c.id, c.client])));
   if (moving && hover) {
     const from = movableRect(room, moving.item);
     if (from) {

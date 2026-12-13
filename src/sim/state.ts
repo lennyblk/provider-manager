@@ -99,8 +99,14 @@ export function createRoom(id: number): Room {
     h,
     cw,
     ch,
-    net: { x: 0, y: Math.floor((h - net.h) / 2), w: net.w, h: net.h },
-    power: { x: 0, y: Math.floor((h - net.h) / 2) - CONFIG.power.h - 2, w: CONFIG.power.w, h: CONFIG.power.h },
+    // both start near the middle of the floor, the cabinet just left of the network box
+    net: { x: Math.floor((w - net.w) / 2), y: Math.floor((h - net.h) / 2), w: net.w, h: net.h },
+    power: {
+      x: Math.floor((w - net.w) / 2) - CONFIG.power.w - 3,
+      y: Math.floor((h - CONFIG.power.h) / 2),
+      w: CONFIG.power.w,
+      h: CONFIG.power.h,
+    },
     temp: new Float32Array(cw * ch).fill(CONFIG.heat.start),
     scratch: new Float32Array(cw * ch),
     racks: [],

@@ -22,15 +22,16 @@ export function fitCamera(viewW: number, viewH: number, room: Room): Camera {
   };
 }
 
-// First view of a game: close enough to read a rack, showing the network box on
-// the left; the whole room when it already fits at that zoom.
+// First view of a game: close enough to read a rack, centred on the network box;
+// the whole room when it already fits at that zoom.
 export const START_ZOOM = 0.9;
 export function startCamera(viewW: number, viewH: number, room: Room): Camera {
   const fit = fitCamera(viewW, viewH, room);
   if (fit.zoom >= START_ZOOM) return fit;
   const zoom = START_ZOOM;
-  const netMid = (room.net.y + room.net.h / 2) * DOT * zoom;
-  return clampCamera({ x: MARGIN, y: viewH / 2 - netMid, zoom }, viewW, viewH, room);
+  const midX = (room.net.x + room.net.w / 2) * DOT * zoom;
+  const midY = (room.net.y + room.net.h / 2) * DOT * zoom;
+  return clampCamera({ x: viewW / 2 - midX, y: viewH / 2 - midY, zoom }, viewW, viewH, room);
 }
 
 // Keeps part of the room on screen on each axis, so the player can never drag it out of sight.

@@ -43,8 +43,7 @@ function paintHeat(room: Room): HTMLCanvasElement {
   return heatCanvas;
 }
 
-// capKw / usedKw feed the power cabinet; flash (1 → 0) lights it up just after a grid upgrade.
-export function drawRoom(ctx: CanvasRenderingContext2D, room: Room, cam: Camera, capKw: number, usedKw: number, flash = 0): void {
+export function drawRoom(ctx: CanvasRenderingContext2D, room: Room, cam: Camera): void {
   const ds = DOT * cam.zoom;
   const [x0, y0] = toScreen(cam, 0, 0);
   const w = room.w * ds;
@@ -84,6 +83,11 @@ export function drawRoom(ctx: CanvasRenderingContext2D, room: Room, cam: Camera,
   ctx.lineWidth = 1;
   ctx.stroke();
 
+}
+
+// The network box and the power cabinet. capKw / usedKw feed the cabinet;
+// flash (1 → 0) lights it up just after a grid upgrade.
+export function drawFixtures(ctx: CanvasRenderingContext2D, room: Room, cam: Camera, capKw: number, usedKw: number, flash = 0): void {
   drawNetwork(ctx, room, cam);
   drawPower(ctx, room, cam, capKw, usedKw, flash);
 }
