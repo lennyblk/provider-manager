@@ -1,7 +1,7 @@
 import "./style.css";
 import { pickLang, setLang, type Lang } from "./i18n";
 import { advanceClock } from "./loop";
-import { clampCamera, pan, startCamera, toWorld, zoomAt, type Camera } from "./render/camera";
+import { clampCamera, pan, startCamera, toWorld, wheelFactor, zoomAt, type Camera } from "./render/camera";
 import { drawEquipment, drawGhost } from "./render/equipment";
 import { PALETTE } from "./render/palette";
 import { buildLinks, drawLinks, Requests } from "./render/links";
@@ -20,6 +20,7 @@ import { applyTool, previewTool, type Tool } from "./ui/tool";
 import { shortCard, showTip } from "./ui/tooltip";
 import { mountToolbar } from "./ui/toolbar";
 import { mountTopbar } from "./ui/topbar";
+import { mountZoom } from "./ui/zoom";
 
 const state = createGameState();
 const room = state.site.rooms[0]!;
@@ -79,6 +80,12 @@ let topbar: ReturnType<typeof mountTopbar>;
 let left: ReturnType<typeof mountLeftPanel>;
 let right: ReturnType<typeof mountRightPanel>;
 let toolbar: ReturnType<typeof mountToolbar>;
+let zoomBar: ReturnType<typeof mountZoom>;
+
+function zoomView(sx: number, sy: number, factor: number): void {
+  cam = clampCamera(zoomAt(cam, sx, sy, factor), viewW, viewH, room);
+  userMoved = true;
+}
 
 function refresh(): void {
   topbar.update(speed);
@@ -131,6 +138,11 @@ function mountUi(): void {
       if (!r.ok) pushLog(state, r.reason);
       refresh();
     },
+  );
+  zoomBar = mountZoom(
+    document.getElementById("view")!,
+    (factor) => zoomView(viewW / 2, viewH / 2, factor),
+    () => zoomView(viewW / 2, viewH / 2, 1 / cam.zoom),
   );
   refresh();
 }
@@ -222,8 +234,7 @@ window.addEventListener("mouseup", (e) => {
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
   const rect = canvas.getBoundingClientRect();
-  cam = clampCamera(zoomAt(cam, e.clientX - rect.left, e.clientY - rect.top, e.deltaY < 0 ? 1.1 : 1 / 1.1), viewW, viewH, room);
-  userMoved = true;
+  zoomView(e.clientX - rect.left, e.clientY - rect.top, wheelFactor(e.deltaY, e.ctrlKey));
 }, { passive: false });
 window.addEventListener("keydown", (e) => {
   const shortcut: Record<string, Tool> = { Escape: { kind: "select" }, KeyS: { kind: "select" }, KeyC: { kind: "move" }, KeyX: { kind: "demolish" } };
@@ -258,6 +269,7 @@ function frame(now: number): void {
   ctx.fillRect(0, 0, viewW, viewH);
   if (state.site.capKw > lastCap) flashAt = now;
   lastCap = state.site.capKw;
+  zoomBar.update(cam.zoom);
   drawRoom(ctx, room, cam);
   const under = hover ? objectAt(room, hover.x, hover.y) : null;
   const hoverId = under ? (under.kind === "rack" ? under.rack.id : under.clim.id) : null;

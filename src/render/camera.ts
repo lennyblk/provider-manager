@@ -58,6 +58,15 @@ export function zoomAt(cam: Camera, sx: number, sy: number, factor: number): Cam
   return { x: sx - (sx - cam.x) * r, y: sy - (sy - cam.y) * r, zoom };
 }
 
+// Zoom factor for one wheel event, proportional to the gesture: a trackpad
+// sends many tiny ones, a mouse notch one big one. Pinch (ctrl + wheel) deltas
+// are far smaller than scroll ones, hence their own rate.
+export function wheelFactor(deltaY: number, pinch: boolean): number {
+  const max = pinch ? 10 : 60;
+  const d = Math.max(-max, Math.min(max, deltaY));
+  return Math.exp(-d * (pinch ? 0.01 : 0.0016));
+}
+
 export function pan(cam: Camera, dx: number, dy: number): Camera {
   return { x: cam.x + dx, y: cam.y + dy, zoom: cam.zoom };
 }

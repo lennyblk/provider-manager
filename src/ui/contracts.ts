@@ -86,7 +86,8 @@ export function mountContracts(
       const contracts = el("section");
       contracts.append(el("h2", "dim", `${t("panel.contracts")} (${state.contracts.length})`));
       if (state.contracts.length === 0) contracts.append(el("p", "dim", t("contract.none")));
-      for (const c of state.contracts) contracts.append(contractCard(state, c));
+      // newest first: the one just signed is the one the player looks for
+      for (const c of [...state.contracts].reverse()) contracts.append(contractCard(state, c));
       next.append(offers, contracts);
       if (next.innerHTML === last) return;
       last = next.innerHTML;

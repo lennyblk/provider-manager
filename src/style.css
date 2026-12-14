@@ -73,7 +73,7 @@ html, body {
 #top {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 14px;
   white-space: nowrap;
   overflow: hidden;
   padding: 0 12px;
@@ -211,3 +211,8 @@ h2 { margin: 0 0 6px; font: inherit; }
 }
 .langs button:hover { color: var(--txt); }
 .langs button.on { color: var(--hi); border-color: var(--line2); }
+
+.zoom { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 2px; padding: 3px; background: var(--panel); border: 1px solid var(--line2); border-radius: 4px; }
+.zoom button { min-width: 26px; height: 24px; padding: 0 6px; font: inherit; color: var(--txt); background: none; border: 0; border-radius: 3px; cursor: pointer; }
+.zoom button:hover { color: var(--hi); background: var(--line); }
+.zoom .level { min-width: 52px; }

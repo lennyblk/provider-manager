@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { clampCamera, fitCamera, pan, startCamera, START_ZOOM, toScreen, toWorld, zoomAt, type Camera } from "../../src/render/camera";
+import { wheelFactor, clampCamera, fitCamera, pan, startCamera, START_ZOOM, toScreen, toWorld, zoomAt, type Camera } from "../../src/render/camera";
 import { createRoom } from "../../src/sim/state";
 
 test("screen and floor coordinates round-trip", () => {
@@ -78,4 +78,13 @@ test("a game starts close enough to read a rack, with the network box on screen"
 test("on a screen big enough for the whole room, the start view is the fitted one", () => {
   const room = createRoom(1);
   expect(startCamera(10000, 7000, room)).toEqual(fitCamera(10000, 7000, room));
+});
+
+test("wheel zoom follows the size of the gesture, so a trackpad is not jumpy", () => {
+  expect(wheelFactor(0, false)).toBe(1);
+  expect(wheelFactor(-3, false)).toBeLessThan(1.01); // a light two-finger scroll barely moves
+  expect(wheelFactor(-120, false)).toBeCloseTo(1.1, 1); // a mouse notch stays about 10 %
+  expect(wheelFactor(-1000, false)).toBe(wheelFactor(-120, false)); // capped
+  expect(wheelFactor(120, false)).toBeLessThan(1);
+  expect(wheelFactor(-5, true)).toBeCloseTo(1.05, 2); // pinch sends small deltas
 });
