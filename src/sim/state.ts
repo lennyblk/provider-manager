@@ -43,7 +43,7 @@ export interface Room {
   nextRackNo: number;
 }
 
-export type LogCode = Refusal | "rack-hot" | "rack-ok" | "offer-new" | "contract-signed" | "contract-late" | "contract-done";
+export type LogCode = Refusal | "rack-hot" | "rack-ok" | "offer-new" | "contract-signed" | "contract-late" | "contract-done" | "save-failed";
 
 export interface LogEntry {
   minute: number;

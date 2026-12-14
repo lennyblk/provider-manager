@@ -11,6 +11,7 @@ export function logLine(e: LogEntry): { text: string; cls: string } {
     const cls = e.code === "contract-late" ? "alert" : e.code === "offer-new" ? "hi" : "cold";
     return { text: `${e.name ?? ""} · ${t(`log.${e.code}`)}`, cls };
   }
+  if (e.code === "save-failed") return { text: t("log.save-failed"), cls: "alert" };
   return { text: t(`refuse.${e.code}`), cls: "heat" };
 }
 

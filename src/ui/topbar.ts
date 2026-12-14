@@ -1,5 +1,5 @@
 import { CONFIG } from "../data/config";
-import { fmtClock, fmtEur, fmtEurRate, fmtKw, fmtPct, fmtTemp, getLang, t, type Key, type Lang } from "../i18n";
+import { fmtClock, fmtEur, fmtEurRate, fmtKw, fmtPct, fmtTemp, t, type Key } from "../i18n";
 import { netPerHour } from "../sim/contracts";
 import { airTemp } from "../sim/heat";
 import { usedKw } from "../sim/power";
@@ -27,8 +27,11 @@ export function mountTopbar(
   root: HTMLElement,
   getState: () => GameState,
   onSpeed: (speed: number) => void,
-  onLang: (lang: Lang) => void,
+  onMenu: () => void,
 ): { update(speed: number): void } {
+  const menu = el("button", "menubtn", t("top.menu"));
+  menu.type = "button";
+  menu.addEventListener("click", onMenu);
   const speeds = el("div", "speeds");
   const buttons = CONFIG.speeds.map((s) => {
     const ui = SPEED_UI[s]!;
@@ -42,7 +45,7 @@ export function mountTopbar(
     return { s, b };
   });
   const clock = el("span", "hi clock");
-  root.append(speeds, clock);
+  root.append(menu, speeds, clock);
   const cash = labelled(root, "top.cash");
   const net = labelled(root, "top.net");
   const power = labelled(root, "top.power");
@@ -52,16 +55,6 @@ export function mountTopbar(
   power.parentElement!.append(gauge);
   const air = labelled(root, "top.air");
   const rep = labelled(root, "top.reputation");
-
-  const langs = el("div", "langs");
-  langs.title = t("top.lang");
-  for (const l of ["fr", "en"] as const) {
-    const b = el("button", l === getLang() ? "on" : "", l);
-    b.type = "button";
-    b.addEventListener("click", () => l !== getLang() && onLang(l));
-    langs.append(b);
-  }
-  root.append(langs);
 
   return {
     update(speed: number) {

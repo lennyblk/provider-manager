@@ -9,12 +9,16 @@ import { drawFixtureGhost, drawFixtures, drawRoom, drawZone } from "./render/roo
 import { buyGridUpgrade, checkMove, checkMoveGroup, movableAt, movableRect, movablesIn, moveGroup, moveItem, objectAt, removeServer, type Movable } from "./sim/actions";
 import { usedKw } from "./sim/power";
 import { refuseOffer, signOffer } from "./sim/contracts";
+import { gameOver } from "./sim/outcome";
+import { deserialize, serialize } from "./sim/save";
 import { pushLog } from "./sim/log";
-import { createGameState } from "./sim/state";
+import { createGameState, type GameState } from "./sim/state";
 import { step } from "./sim/step";
 import { placedItem } from "./ui/catalog";
 import { mountLeftPanel } from "./ui/leftpanel";
 import { mountRightPanel } from "./ui/rightpanel";
+import { showMenu } from "./ui/menu";
+import { chooseLoadFile, chooseSaveFile, fileName, filesSupported, forgetFile, writeSave } from "./ui/savefile";
 import { mountPanelResize } from "./ui/resize";
 import { applyTool, previewTool, type Tool } from "./ui/tool";
 import { shortCard, showTip } from "./ui/tooltip";
@@ -22,8 +26,10 @@ import { mountToolbar } from "./ui/toolbar";
 import { mountTopbar } from "./ui/topbar";
 import { mountZoom } from "./ui/zoom";
 
-const state = createGameState();
-const room = state.site.rooms[0]!;
+// Every new game draws different offers.
+const newGameState = () => createGameState(Date.now() >>> 0);
+let state = newGameState();
+let room = state.site.rooms[0]!;
 let speed = 1;
 let tool: Tool = { kind: "select" };
 let selectedId: number | null = null;
@@ -45,7 +51,15 @@ const zoneRect = (a: { x: number; y: number }, b: { x: number; y: number }) => (
 const FLASH_MS = 1500;
 let lastCap = state.site.capKw;
 let flashAt = -Infinity;
-const requests = new Requests();
+let requests = new Requests();
+// The menu: open at launch, it pauses the game.
+let menuOpen = true;
+let started = false; // a game has been started or loaded
+let savedText = ""; // the game as last written to the file
+let savedAt: number | null = null;
+let menuError: "load" | "save" | null = null;
+let confirming: "new" | "load" | null = null; // waiting for the second click
+const AUTOSAVE_MS = 5 * 60_000;
 
 const canvas = document.getElementById("room") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
@@ -73,6 +87,12 @@ const LANG_KEY = "provider-manager.lang";
 function applyLang(l: Lang): void {
   setLang(l);
   document.documentElement.lang = l;
+}
+function chooseLang(l: Lang): void {
+  localStorage.setItem(LANG_KEY, l);
+  applyLang(l);
+  mountUi();
+  renderMenu();
 }
 applyLang(pickLang(localStorage.getItem(LANG_KEY), navigator.language));
 
@@ -103,10 +123,11 @@ function mountUi(): void {
       speed = s;
       topbar.update(speed);
     },
-    (l) => {
-      localStorage.setItem(LANG_KEY, l);
-      applyLang(l);
-      mountUi();
+    () => {
+      menuOpen = true;
+      menuError = null;
+      confirming = null;
+      renderMenu();
     },
   );
   left = mountLeftPanel(
@@ -148,6 +169,126 @@ function mountUi(): void {
 }
 mountUi();
 mountPanelResize(document.getElementById("app")!);
+
+function renderMenu(): void {
+  const over = started ? gameOver(state) : null;
+  showMenu(
+    menuOpen
+      ? {
+          over,
+          canResume: started && !over,
+          canSave: started && !over,
+          files: filesSupported(),
+          file: fileName(),
+          savedAt,
+          minute: state.minute,
+          error: menuError,
+          confirming,
+        }
+      : null,
+    { resume: closeMenu, newGame: startNewGame, load: loadGame, save: saveNow, lang: chooseLang },
+  );
+}
+
+function closeMenu(): void {
+  menuOpen = false;
+  confirming = null;
+  renderMenu();
+}
+
+// Writes the game to its file. A lost game is never written over the last good save.
+async function save(): Promise<boolean> {
+  if (!started || !fileName() || gameOver(state)) return false;
+  const text = serialize(state);
+  const minute = state.minute;
+  const ok = await writeSave(text);
+  if (ok) {
+    savedText = text;
+    savedAt = minute;
+  } else pushLog(state, "save-failed");
+  return ok;
+}
+
+async function saveNow(): Promise<void> {
+  menuError = null;
+  if (fileName() || (await chooseSaveFile())) menuError = (await save()) ? null : "save";
+  renderMenu();
+}
+
+const unsaved = () => started && !gameOver(state) && serialize(state) !== savedText;
+
+// Leaving an unsaved game takes a second click. Nothing is written first, so
+// that loading your own file really takes you back to your last save.
+function mayLeave(action: "new" | "load"): boolean {
+  if (confirming === action || !unsaved()) return true;
+  confirming = action;
+  renderMenu();
+  return false;
+}
+
+// Puts another game on screen in place of the current one.
+function play(next: GameState): void {
+  state = next;
+  room = state.site.rooms[0]!;
+  started = true;
+  tool = { kind: "select" };
+  selectedId = null;
+  moving = zone = groupFrom = null;
+  picked = [];
+  acc = 0;
+  speed = 1;
+  lastCap = state.site.capKw;
+  flashAt = -Infinity;
+  requests = new Requests();
+  userMoved = false;
+  cam = startCamera(viewW, viewH, room);
+  mountUi();
+}
+
+async function startNewGame(): Promise<void> {
+  menuError = null;
+  if (!mayLeave("new")) return;
+  confirming = null;
+  forgetFile();
+  savedText = "";
+  savedAt = null;
+  play(newGameState());
+  menuOpen = false;
+  renderMenu();
+  // choosing no file is fine: the game runs unsaved until "save" in the menu
+  if (filesSupported() && (await chooseSaveFile())) await save();
+}
+
+async function loadGame(): Promise<void> {
+  menuError = null;
+  if (!mayLeave("load")) return;
+  confirming = null;
+  const picked = await chooseLoadFile();
+  if (!picked) return renderMenu();
+  const loaded = deserialize(picked.text);
+  if (!loaded) {
+    menuError = "load";
+    renderMenu();
+    return;
+  }
+  picked.keep();
+  play(loaded);
+  savedText = serialize(loaded);
+  savedAt = loaded.minute;
+  menuOpen = gameOver(loaded) !== null;
+  renderMenu();
+}
+
+// not while the menu is up: the game is paused, and the player may be about to reload
+setInterval(() => void (menuOpen || save()), AUTOSAVE_MS);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") void save();
+});
+window.addEventListener("beforeunload", (e) => {
+  if (!unsaved()) return;
+  void save();
+  e.preventDefault();
+});
 
 // Pointer position on the floor, in dots.
 function pointAt(e: MouseEvent): [number, number] {
@@ -237,6 +378,7 @@ canvas.addEventListener("wheel", (e) => {
   zoomView(e.clientX - rect.left, e.clientY - rect.top, wheelFactor(e.deltaY, e.ctrlKey));
 }, { passive: false });
 window.addEventListener("keydown", (e) => {
+  if (menuOpen) return;
   const shortcut: Record<string, Tool> = { Escape: { kind: "select" }, KeyS: { kind: "select" }, KeyC: { kind: "move" }, KeyX: { kind: "demolish" } };
   const next = shortcut[e.code];
   if (next && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -254,16 +396,23 @@ window.addEventListener("keydown", (e) => {
   refresh();
 });
 
-if (import.meta.env.DEV) Object.assign(window, { state });
+if (import.meta.env.DEV) Object.defineProperty(window, "state", { get: () => state });
 
 let last = performance.now();
 let uiTimer = 0;
 function frame(now: number): void {
   const dt = (now - last) / 1000;
   last = now;
-  const r = advanceClock(acc, dt, speed);
+  const running = menuOpen ? 0 : speed;
+  const r = advanceClock(acc, dt, running);
   acc = r.acc;
-  for (let i = 0; i < r.steps; i++) step(state);
+  for (let i = 0; i < r.steps && !gameOver(state); i++) step(state);
+  if (!menuOpen && gameOver(state)) {
+    menuOpen = true;
+    menuError = null;
+    confirming = null;
+    renderMenu();
+  }
 
   ctx.fillStyle = PALETTE.bg;
   ctx.fillRect(0, 0, viewW, viewH);
@@ -274,7 +423,7 @@ function frame(now: number): void {
   const under = hover ? objectAt(room, hover.x, hover.y) : null;
   const hoverId = under ? (under.kind === "rack" ? under.rack.id : under.clim.id) : null;
   const links = buildLinks(room);
-  requests.update(dt, speed, state, room, links);
+  requests.update(dt, running, state, room, links);
   drawLinks(ctx, cam, links);
   requests.draw(ctx, cam, room);
   drawFixtures(ctx, room, cam, state.site.capKw, usedKw(state.site), Math.max(0, 1 - (now - flashAt) / FLASH_MS));
@@ -305,5 +454,5 @@ function frame(now: number): void {
   }
   requestAnimationFrame(frame);
 }
-refresh();
+renderMenu();
 requestAnimationFrame(frame);
