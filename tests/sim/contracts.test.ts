@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { CONTRACTS } from "../../src/data/contracts";
+import { SATISFACTION } from "../../src/data/faults";
 import { addServer, placeRack } from "../../src/sim/actions";
 import {
   ensureOffer,
@@ -139,7 +140,7 @@ test("an ended contract frees its servers and gives reputation", () => {
   run(s, 2 * 1440);
   expect(s.contracts).toHaveLength(0);
   expect(room.racks[0]!.servers[0]!.contractId).toBeNull();
-  expect(s.reputation).toBeGreaterThan(rep + CONTRACTS.rep.onDone - 0.01);
+  expect(s.reputation).toBeGreaterThan(rep + SATISFACTION.repHappy - 0.01);
   expect(s.log.some((e) => e.code === "contract-done")).toBe(true);
 });
 

@@ -1,8 +1,10 @@
 import { CONFIG } from "../data/config";
 import { CONTRACTS } from "../data/contracts";
+import { FAULTS, SATISFACTION } from "../data/faults";
 import { SERVERS, type ServerKind } from "../data/equipment";
 import { pushLog } from "./log";
 import { usedKw } from "./power";
+import { changeRep } from "./reputation";
 import type { Contract, GameState, Offer, Rack, Server } from "./state";
 
 const DAY = 1440;
@@ -93,7 +95,7 @@ export function signOffer(state: GameState, id: number): boolean {
   if (i < 0) return false;
   const [o] = state.offers.splice(i, 1);
   const { expiresAt: _, ...rest } = o!;
-  state.contracts.push({ ...rest, no: state.nextContractNo++, signedAt: state.minute, endsAt: state.minute + o!.days * DAY, late: false });
+  state.contracts.push({ ...rest, no: state.nextContractNo++, signedAt: state.minute, endsAt: state.minute + o!.days * DAY, late: false, satisfaction: SATISFACTION.start });
   assign(state);
   pushLog(state, "contract-signed", o!.id, o!.client);
   return true;
@@ -105,23 +107,35 @@ export function refuseOffer(state: GameState, id: number): void {
 
 export interface ContractStatus {
   assigned: number;
-  hot: number; // assigned servers in a throttled rack
+  down: number; // assigned servers broken down or under repair
+  overdue: number; // down for longer than the client tolerates
+  hot: number; // working servers in a throttled rack
   perHourNow: number; // what it pays at the moment
   penaltyPerHour: number;
 }
 
 export function contractStatus(state: GameState, c: Contract): ContractStatus {
   const mine = allServers(state).filter((x) => x.server.contractId === c.id);
-  const hot = mine.filter((x) => x.rack.hot).length;
+  const down = mine.filter((x) => x.server.fault);
+  const overdue = down.filter((x) => state.minute - x.server.fault!.since > FAULTS.toleranceMinutes).length;
+  const hot = mine.filter((x) => !x.server.fault && x.rack.hot).length;
   const per = c.perHour / c.count;
-  const missing = c.count - mine.length;
   const inGrace = state.minute <= c.signedAt + CONTRACTS.graceMinutes;
+  const missing = inGrace ? 0 : c.count - mine.length;
   return {
     assigned: mine.length,
+    down: down.length,
+    overdue,
     hot,
-    perHourNow: per * (mine.length - hot + hot * CONTRACTS.throttledRatio),
-    penaltyPerHour: inGrace ? 0 : missing * per * CONTRACTS.penaltyRatio,
+    perHourNow: per * (mine.length - down.length - hot + hot * CONTRACTS.throttledRatio),
+    penaltyPerHour: (missing + overdue) * per * CONTRACTS.penaltyRatio,
   };
+}
+
+// Frees a contract's servers and drops it.
+function close(state: GameState, c: Contract): void {
+  for (const x of allServers(state)) if (x.server.contractId === c.id) x.server.contractId = null;
+  state.contracts.splice(state.contracts.indexOf(c), 1);
 }
 
 // What the site makes per hour right now: contract revenue minus electricity and penalties.
@@ -132,10 +146,6 @@ export function netPerHour(state: GameState): number {
     net += st.perHourNow - st.penaltyPerHour;
   }
   return net;
-}
-
-function clampRep(state: GameState): void {
-  state.reputation = Math.max(0, Math.min(100, state.reputation));
 }
 
 // One game minute of business: offers come and go, contracts earn, pay
@@ -149,24 +159,37 @@ export function stepContracts(state: GameState): void {
 
   assign(state);
   const R = CONTRACTS.rep;
+  const S = SATISFACTION;
   for (const c of [...state.contracts]) {
     const st = contractStatus(state, c);
-    const missing = c.count - st.assigned;
+    const inGrace = state.minute <= c.signedAt + CONTRACTS.graceMinutes;
+    const missing = inGrace ? 0 : c.count - st.assigned;
     state.cash += (st.perHourNow - st.penaltyPerHour) / 60;
     const late = st.penaltyPerHour > 0;
-    if (late && !c.late) pushLog(state, "contract-late", c.id, c.client);
+    if (late && !c.late) pushLog(state, missing > 0 ? "contract-late" : "contract-down", c.id, c.client);
     c.late = late;
-    let rep = st.hot * R.perHotServerHour;
-    if (late) rep += missing * R.perMissingServerHour;
-    else if (missing === 0 && st.hot === 0) rep += R.perHealthyContractHour;
-    state.reputation += rep / 60;
 
-    if (state.minute >= c.endsAt) {
-      for (const x of allServers(state)) if (x.server.contractId === c.id) x.server.contractId = null;
-      state.contracts.splice(state.contracts.indexOf(c), 1);
-      state.reputation += R.onDone;
+    const good = st.assigned === c.count && st.down === 0 && st.hot === 0;
+    const mood = good
+      ? S.perGoodHour
+      : missing * S.perMissingServerHour + st.down * S.perDownServerHour + st.hot * S.perHotServerHour;
+    c.satisfaction = Math.max(0, Math.min(100, c.satisfaction + mood / 60));
+    changeRep(state, (st.hot * R.perHotServerHour) / 60, "hot", c.client);
+    changeRep(state, (missing * R.perMissingServerHour) / 60, "missing", c.client);
+    changeRep(state, (st.overdue * R.perMissingServerHour) / 60, "down", c.client);
+    // an outage counts against the client's opinion at once, and is shown as such
+    if (st.down > 0 && st.overdue === 0) changeRep(state, (st.down * R.perHotServerHour) / 60, "down", c.client);
+    if (good) changeRep(state, R.perHealthyContractHour / 60, "good", c.client);
+
+    if (c.satisfaction < S.leaveBelow) {
+      close(state, c);
+      changeRep(state, S.repLeft, "lost", c.client);
+      pushLog(state, "contract-lost", c.id, c.client);
+    } else if (state.minute >= c.endsAt) {
+      close(state, c);
+      const rep = c.satisfaction >= S.happy ? S.repHappy : c.satisfaction >= S.unhappy ? S.repOk : S.repUnhappy;
+      changeRep(state, rep, rep > 0 ? "done" : "done-bad", c.client);
       pushLog(state, "contract-done", c.id, c.client);
     }
   }
-  clampRep(state);
 }

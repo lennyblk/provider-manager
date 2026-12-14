@@ -65,7 +65,10 @@ export function stepHeat(room: Room): void {
     const each = (rackKw(r) * H.src) / ((x1 - x0 + 1) * (y1 - y0 + 1));
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) N[y * w + x]! += each;
   }
-  for (const c of room.clims) cool(room, c);
+  for (const c of room.clims) {
+    if (c.fault) c.removedKw = 0;
+    else cool(room, c);
+  }
   T.set(N);
 }
 

@@ -21,7 +21,7 @@ test("a build step points at the toolbar button, then at a free spot on the floo
 test("serving a contract points at the kind of server it asks for", () => {
   const s = createGameState();
   placeRack(s, s.site.rooms[0]!, 50, 50);
-  s.contracts.push({ id: 5, no: 1, client: "x", kind: "storage", count: 1, perHour: 1, days: 1, signedAt: 0, endsAt: 99999, late: false });
+  s.contracts.push({ id: 5, no: 1, client: "x", kind: "storage", count: 1, perHour: 1, days: 1, signedAt: 0, endsAt: 99999, late: false, satisfaction: 100 });
   expect(targetOf("serve", s, select)).toMatchObject({ dom: ['#bottom [data-item="storage"]'], accent: "storage" });
   s.site.rooms[0]!.racks[0]!.servers.push({ id: 9, kind: "storage", contractId: 5 });
   expect(targetOf("serve", s, select)).toBeNull();

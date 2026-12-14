@@ -5,10 +5,18 @@ import type { Rect } from "./geometry";
 // Why an action was refused, in the order the checks run.
 export type Refusal = "outside" | "occupied" | "cash" | "power" | "no-rack" | "rack-full";
 
+// A breakdown. until: when the repair ends, null while nobody has started it.
+export interface Fault {
+  kind: "freeze" | "part";
+  since: number;
+  until: number | null;
+}
+
 export interface Server {
   id: number;
   kind: ServerKind;
   contractId: number | null;
+  fault?: Fault;
 }
 
 // x, y: top-left corner on the floor, in dots.
@@ -26,6 +34,7 @@ export interface Clim {
   x: number;
   y: number;
   removedKw: number; // heat removed during the last step, in kW
+  fault?: Fault;
 }
 
 export interface Room {
@@ -43,7 +52,17 @@ export interface Room {
   nextRackNo: number;
 }
 
-export type LogCode = Refusal | "rack-hot" | "rack-ok" | "offer-new" | "contract-signed" | "contract-late" | "contract-done" | "save-failed";
+export type LogCode = Refusal | "rack-hot" | "rack-ok" | "offer-new" | "contract-signed" | "contract-late" | "contract-done" | "save-failed"
+  | "server-freeze" | "server-part" | "server-fixed" | "clim-fault" | "clim-fixed" | "contract-down" | "contract-lost";
+
+export type RepCause = "down" | "missing" | "hot" | "good" | "done" | "done-bad" | "lost";
+
+export interface RepEvent {
+  minute: number;
+  client: string;
+  cause: RepCause;
+  delta: number;
+}
 
 export interface LogEntry {
   minute: number;
@@ -73,7 +92,8 @@ export interface Contract extends Omit<Offer, "expiresAt"> {
   no: number; // number shown to the player: contract #1, #2, ...
   signedAt: number;
   endsAt: number;
-  late: boolean; // missing servers past the grace period
+  late: boolean; // paying penalties: servers missing or down too long
+  satisfaction: number; // 0..100
 }
 
 export interface GameState {
@@ -85,6 +105,7 @@ export interface GameState {
   log: LogEntry[];
   offers: Offer[];
   contracts: Contract[];
+  repEvents: RepEvent[];
   nextContractNo: number;
   rng: number; // seed of the game's random numbers
   lastHour: { revenue: number; penalties: number }; // running € per hour, for display
@@ -127,6 +148,7 @@ export function createGameState(seed = 1): GameState {
     log: [],
     offers: [],
     contracts: [],
+    repEvents: [],
     nextContractNo: 1,
     rng: seed,
     lastHour: { revenue: 0, penalties: 0 },

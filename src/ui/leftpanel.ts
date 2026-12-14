@@ -38,7 +38,7 @@ function rackCard(state: GameState, room: Room, rack: Rack): HTMLElement[] {
   let earns = 0;
   for (const s of rack.servers) {
     const c = contractOf(s.contractId);
-    if (c) earns += (c.perHour / c.count) * (rack.hot ? CONTRACTS.throttledRatio : 1);
+    if (c && !s.fault) earns += (c.perHour / c.count) * (rack.hot ? CONTRACTS.throttledRatio : 1);
   }
   const used = rackU(rack);
   const out: HTMLElement[] = [
@@ -70,6 +70,7 @@ function rackCard(state: GameState, room: Room, rack: Rack): HTMLElement[] {
     b.dataset.rack = String(rack.id);
     b.dataset.server = String(s.id);
     sub.append(b);
+    if (s.fault) sub.prepend(el("span", "alert", t(`fault.${s.fault.kind}`)));
     line.append(sub);
     lines.push(line);
   }
@@ -85,6 +86,7 @@ function rackCard(state: GameState, room: Room, rack: Rack): HTMLElement[] {
 
 function climCard(clim: Clim): HTMLElement[] {
   return [
+    ...(clim.fault ? [el("div", "alert", t("fault.clim"))] : []),
     el("div", "hi", t(itemKeys("clim").name)),
     el("p", "desc", t(itemKeys("clim").desc)),
     row(t("card.removed"), `${fmtKw(clim.removedKw)} / ${fmtKw(CLIM.coolKw)}`, "cold"),

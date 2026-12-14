@@ -17,7 +17,6 @@ export const CONTRACTS = {
     perMissingServerHour: -1.2,
     perHotServerHour: -0.3,
     perHealthyContractHour: 0.15,
-    onDone: 2,
   },
   clients: [
     "atelier moreau", "boulangerie hugo", "cabinet laurent", "studio kappa", "lumen labs",

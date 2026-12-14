@@ -13,12 +13,12 @@ import { fitText, roundRect } from "./shapes";
 export const SERVER_COLOR: Record<ServerKind, string> = { web: P.web, storage: P.storage, gpu: P.gpu };
 
 // Each server as a slice of the rack's height (0 = bottom, 1 = top), sized by its U.
-export function serverBands(rack: Rack): { kind: ServerKind; from: number; to: number; contractId: number | null }[] {
+export function serverBands(rack: Rack): { kind: ServerKind; from: number; to: number; contractId: number | null; serverId: number }[] {
   let u = 0;
   return rack.servers.map((s) => {
     const from = u / RACK.u;
     u += SERVERS[s.kind].u;
-    return { kind: s.kind, from, to: u / RACK.u, contractId: s.contractId };
+    return { kind: s.kind, from, to: u / RACK.u, contractId: s.contractId, serverId: s.id };
   });
 }
 
@@ -103,6 +103,7 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
   ctx.lineWidth = 1;
   ctx.stroke();
   const inner = sh - 4;
+  const blink = Math.floor(performance.now() / 400) % 2 === 0;
   const gap = inner / RACK.u > 3 ? 1 : 0;
   // a server under contract is solid and names its client; a free one is only outlined
   for (const b of serverBands(rack)) {
@@ -111,7 +112,14 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
     const contract = b.contractId === null ? undefined : clients.get(b.contractId);
     const client = contract?.client;
     const color = SERVER_COLOR[b.kind];
-    if (client !== undefined) {
+    const fault = rack.servers.find((s) => s.id === b.serverId)?.fault;
+    if (fault) {
+      // broken: the band blinks red whatever its kind, amber while being repaired
+      ctx.globalAlpha = fault.until !== null || blink ? 1 : 0.35;
+      ctx.fillStyle = fault.until === null ? P.alert : P.heat;
+      ctx.fillRect(sx + 2, top, sw - 4, bh);
+      ctx.globalAlpha = 1;
+    } else if (client !== undefined) {
       ctx.fillStyle = color;
       ctx.fillRect(sx + 2, top, sw - 4, bh);
     } else {
@@ -127,7 +135,7 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
     // which stays readable far out so a contract can be spotted without zooming
     const bandFs = Math.min(Math.max(fs, 8), Math.floor(bh - 2));
     if (bandFs >= 6) {
-      ctx.fillStyle = client !== undefined ? P.bg : color;
+      ctx.fillStyle = client !== undefined || fault ? P.bg : color;
       setFont(ctx, bandFs);
       const room = sw - 4 - Math.max(2, pad * 0.6) * 2;
       const x0 = sx + 2 + Math.max(2, pad * 0.6);
@@ -138,6 +146,21 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
       if (label) ctx.fillText(label, x0, top + bh / 2);
     }
   }
+}
+
+// A "!" on the corner of broken equipment, blinking until someone takes care of it.
+function alarm(ctx: CanvasRenderingContext2D, cam: Camera, r: Rect, repairing: boolean): void {
+  if (!repairing && Math.floor(performance.now() / 400) % 2 === 1) return;
+  const [x, y] = toScreen(cam, r.x + r.w, r.y);
+  const radius = Math.max(8, DOT * cam.zoom * 0.7);
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = repairing ? P.heat : P.alert;
+  ctx.fill();
+  ctx.fillStyle = P.bg;
+  setFont(ctx, radius * 1.3);
+  const m = ctx.measureText("!").width;
+  ctx.fillText("!", x - m / 2, y);
 }
 
 function climCenter(cam: Camera, c: Rect): [number, number] {
@@ -209,6 +232,9 @@ export function drawEquipment(
   const stateOf = (id: number) => (id === selectedId ? "selected" : id === hoverId ? "hover" : "none");
   for (const r of room.racks) drawRack(ctx, room, r, cam, stateOf(r.id), clients);
   for (const c of room.clims) drawClim(ctx, c, cam, stateOf(c.id));
+  // breakdowns get a mark that stays readable however far out the player is
+  for (const r of room.racks) if (r.servers.some((s) => s.fault)) alarm(ctx, cam, rackRect(r), r.servers.every((s) => !s.fault || s.fault.until !== null));
+  for (const c of room.clims) if (c.fault) alarm(ctx, cam, climRect(c), c.fault.until !== null);
   for (const c of room.clims) {
     if (c.id === selectedId || c.id === hoverId) drawRange(ctx, cam, climRect(c));
   }

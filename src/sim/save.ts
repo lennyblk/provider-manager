@@ -23,7 +23,9 @@ export function deserialize(text: string): GameState | null {
       if (!Array.isArray(r.racks) || !Array.isArray(r.clims) || r.temp.length !== r.cw * r.ch) return null;
       rooms.push({ ...r, temp: Float32Array.from(r.temp), scratch: new Float32Array(r.temp.length) });
     }
-    return { ...s, site: { ...s.site, rooms } };
+    // saves made before breakdowns have no satisfaction nor reputation history
+    const contracts = s.contracts.map((c: object) => ({ satisfaction: 100, ...c }));
+    return { ...s, repEvents: s.repEvents ?? [], contracts, site: { ...s.site, rooms } };
   } catch {
     return null;
   }

@@ -10,6 +10,7 @@ import { buyGridUpgrade, checkMove, checkMoveGroup, movableAt, movableRect, mova
 import { usedKw } from "./sim/power";
 import { ensureOffer, refuseOffer, signOffer } from "./sim/contracts";
 import { gameOver } from "./sim/outcome";
+import { repairClim, repairServer } from "./sim/faults";
 import { deserialize, serialize } from "./sim/save";
 import { pushLog } from "./sim/log";
 import { createGameState, type GameState } from "./sim/state";
@@ -17,6 +18,7 @@ import { step } from "./sim/step";
 import { placedItem } from "./ui/catalog";
 import { mountLeftPanel } from "./ui/leftpanel";
 import { mountRightPanel } from "./ui/rightpanel";
+import { listIncidents } from "./ui/incidents";
 import { showMenu } from "./ui/menu";
 import {
   chooseLoadFile, chooseSaveFile, downloadSave, fileName, filesSupported, forgetFile,
@@ -154,6 +156,27 @@ function zoomView(sx: number, sy: number, factor: number): void {
   userMoved = true;
 }
 
+// Starts a repair from the incident list: "server:rackId:serverId" or "clim:id".
+function fix(what: string): void {
+  const [type, a, b] = what.split(":");
+  const rack = room.racks.find((r) => r.id === Number(a));
+  const clim = room.clims.find((c) => c.id === Number(a));
+  const refused = type === "clim" ? clim && repairClim(state, clim) : rack && repairServer(state, rack, Number(b));
+  if (refused) pushLog(state, refused);
+  refresh();
+}
+
+// A fresh breakdown drops fast forward back to normal speed, so it can be handled.
+let broken = 0;
+function watchFaults(): void {
+  const waiting = listIncidents(state).filter((i) => (i.type === "server" ? i.server.fault : i.clim.fault)!.until === null).length;
+  if (waiting > broken) {
+    if (speed > 1) speed = 1;
+    refresh();
+  }
+  broken = waiting;
+}
+
 function refresh(): void {
   topbar.update(speed);
   toolbar.update(tool);
@@ -192,6 +215,7 @@ function mountUi(): void {
     () => state,
     (id) => { signOffer(state, id); refresh(); },
     (id) => { refuseOffer(state, id); refresh(); },
+    fix,
   );
   toolbar = mountToolbar(
     document.getElementById("bottom")!,
@@ -294,6 +318,7 @@ function mayLeave(action: "new" | "load"): boolean {
 // Puts another game on screen in place of the current one.
 function play(next: GameState): void {
   state = next;
+  broken = 0;
   tour = null;
   room = state.site.rooms[0]!;
   started = true;
@@ -497,6 +522,7 @@ function frame(now: number): void {
     confirming = null;
     renderMenu();
   }
+  watchFaults();
 
   ctx.fillStyle = PALETTE.bg;
   ctx.fillRect(0, 0, viewW, viewH);

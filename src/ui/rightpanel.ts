@@ -2,6 +2,7 @@ import { fmtClock, t } from "../i18n";
 import type { GameState, LogEntry } from "../sim/state";
 import { mountContracts } from "./contracts";
 import { el } from "./dom";
+import { mountIncidents, reputationSection } from "./incidents";
 
 export function logLine(e: LogEntry): { text: string; cls: string } {
   const rack = () => t("log.rack", { n: e.ref });
@@ -12,6 +13,10 @@ export function logLine(e: LogEntry): { text: string; cls: string } {
     return { text: `${e.name ?? ""} · ${t(`log.${e.code}`)}`, cls };
   }
   if (e.code === "save-failed") return { text: t("log.save-failed"), cls: "alert" };
+  if (e.code === "server-freeze" || e.code === "server-part") return { text: `${rack()} · ${t(`log.${e.code}`)}`, cls: "alert" };
+  if (e.code === "server-fixed") return { text: `${rack()} · ${t("log.server-fixed")}`, cls: "cold" };
+  if (e.code === "clim-fault" || e.code === "clim-fixed") return { text: t(`log.${e.code}`), cls: e.code === "clim-fault" ? "alert" : "cold" };
+  if (e.code === "contract-down" || e.code === "contract-lost") return { text: `${e.name ?? ""} · ${t(`log.${e.code}`)}`, cls: "alert" };
   return { text: t(`refuse.${e.code}`), cls: "heat" };
 }
 
@@ -20,20 +25,31 @@ export function mountRightPanel(
   getState: () => GameState,
   onSign: (id: number) => void,
   onRefuse: (id: number) => void,
+  onFix: (what: string) => void,
 ): { update(): void } {
+  const broken = el("div");
   const business = el("div");
-  root.append(business);
+  const rep = el("div");
+  root.append(broken, rep, business);
+  const incidents = mountIncidents(broken, getState, onFix);
   const contracts = mountContracts(business, getState, onSign, onRefuse);
   const s = el("section");
   s.append(el("h2", "dim", t("panel.log")));
   const list = el("div", "log");
   s.append(list);
   root.append(s);
+  let lastRep = "";
   let shown = -1;
   let lastEntry: LogEntry | undefined;
   return {
     update() {
+      incidents.update();
       contracts.update();
+      const next = reputationSection(getState());
+      if (next.innerHTML !== lastRep) {
+        lastRep = next.innerHTML;
+        rep.replaceChildren(next);
+      }
       const log = getState().log;
       const newest = log[log.length - 1];
       if (log.length === shown && newest === lastEntry) return;
