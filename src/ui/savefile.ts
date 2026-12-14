@@ -1,5 +1,7 @@
-// The save file on the player's computer, through the File System Access API
-// (Chrome and Edge). The pickers are not in TypeScript's DOM types yet.
+// Where a game is kept. Every browser holds one save in its own storage. Files
+// on the player's computer are written in place with the File System Access API
+// (Chrome, Edge); elsewhere (Firefox) saving downloads a copy. The pickers are
+// not in TypeScript's DOM types yet.
 type Handle = FileSystemFileHandle & {
   requestPermission?(o: { mode: "readwrite" }): Promise<PermissionState>;
 };
@@ -9,6 +11,49 @@ interface Pickers {
 }
 const pickers = window as unknown as Pickers;
 const TYPES = [{ description: "provider-manager", accept: { "application/json": [".json"] } }];
+
+const BROWSER_KEY = "provider-manager.save";
+
+export function readBrowserSave(): string | null {
+  try {
+    return localStorage.getItem(BROWSER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+// False if the browser refuses (storage blocked or full).
+export function writeBrowserSave(text: string): boolean {
+  try {
+    localStorage.setItem(BROWSER_KEY, text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function downloadSave(text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "provider-manager.json";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// A plain file field, for browsers without the pickers.
+function uploadFile(): Promise<File | null> {
+  return new Promise((done) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".json,application/json";
+    input.addEventListener("change", () => done(input.files?.[0] ?? null));
+    input.addEventListener("cancel", () => done(null));
+    input.click();
+  });
+}
 
 export const filesSupported = (): boolean => !!pickers.showSaveFilePicker && !!pickers.showOpenFilePicker;
 
@@ -34,6 +79,10 @@ export async function chooseSaveFile(): Promise<boolean> {
 // only kept for later saves once `keep` is called, when its content is valid.
 export async function chooseLoadFile(): Promise<{ text: string; keep(): void } | null> {
   try {
+    if (!filesSupported()) {
+      const file = await uploadFile();
+      return file && { text: await file.text(), keep() {} };
+    }
     const [picked] = await pickers.showOpenFilePicker!({ types: TYPES });
     // asked now, while the click still counts, so autosave can write later
     await picked!.requestPermission?.({ mode: "readwrite" }).catch(() => {});

@@ -18,7 +18,10 @@ import { placedItem } from "./ui/catalog";
 import { mountLeftPanel } from "./ui/leftpanel";
 import { mountRightPanel } from "./ui/rightpanel";
 import { showMenu } from "./ui/menu";
-import { chooseLoadFile, chooseSaveFile, fileName, filesSupported, forgetFile, writeSave } from "./ui/savefile";
+import {
+  chooseLoadFile, chooseSaveFile, downloadSave, fileName, filesSupported, forgetFile,
+  readBrowserSave, writeBrowserSave, writeSave,
+} from "./ui/savefile";
 import { mountPanelResize } from "./ui/resize";
 import { applyTool, previewTool, type Tool } from "./ui/tool";
 import { shortCard, showTip } from "./ui/tooltip";
@@ -55,8 +58,8 @@ let requests = new Requests();
 // The menu: open at launch, it pauses the game.
 let menuOpen = true;
 let started = false; // a game has been started or loaded
-let savedText = ""; // the game as last written to the file
-let savedAt: number | null = null;
+let fileText = ""; // the game as last written to a file
+let fileAt: number | null = null;
 let menuError: "load" | "save" | null = null;
 let confirming: "new" | "load" | null = null; // waiting for the second click
 const AUTOSAVE_MS = 5 * 60_000;
@@ -172,21 +175,23 @@ mountPanelResize(document.getElementById("app")!);
 
 function renderMenu(): void {
   const over = started ? gameOver(state) : null;
+  const kept = menuOpen && !started ? readBrowserSave() : null;
   showMenu(
     menuOpen
       ? {
           over,
           canResume: started && !over,
           canSave: started && !over,
+          continueAt: kept === null ? null : (deserialize(kept)?.minute ?? null),
           files: filesSupported(),
           file: fileName(),
-          savedAt,
+          fileAt,
           minute: state.minute,
           error: menuError,
           confirming,
         }
       : null,
-    { resume: closeMenu, newGame: startNewGame, load: loadGame, save: saveNow, lang: chooseLang },
+    { resume: closeMenu, continueGame, newGame: startNewGame, load: loadGame, save: saveToFile, lang: chooseLang },
   );
 }
 
@@ -196,31 +201,40 @@ function closeMenu(): void {
   renderMenu();
 }
 
-// Writes the game to its file. A lost game is never written over the last good save.
+// Keeps the game in the browser, and in its file if it has one. A lost game is
+// never written over the last good save.
 async function save(): Promise<boolean> {
-  if (!started || !fileName() || gameOver(state)) return false;
+  if (!started || gameOver(state)) return false;
   const text = serialize(state);
   const minute = state.minute;
-  const ok = await writeSave(text);
-  if (ok) {
-    savedText = text;
-    savedAt = minute;
-  } else pushLog(state, "save-failed");
+  let ok = writeBrowserSave(text);
+  if (fileName()) {
+    if (await writeSave(text)) {
+      fileText = text;
+      fileAt = minute;
+    } else ok = false;
+  }
+  if (!ok) pushLog(state, "save-failed");
   return ok;
 }
 
-async function saveNow(): Promise<void> {
+async function saveToFile(): Promise<void> {
   menuError = null;
-  if (fileName() || (await chooseSaveFile())) menuError = (await save()) ? null : "save";
+  if (!filesSupported()) {
+    await save();
+    fileText = serialize(state);
+    fileAt = state.minute;
+    downloadSave(fileText);
+  } else if (fileName() || (await chooseSaveFile())) menuError = (await save()) ? null : "save";
   renderMenu();
 }
 
-const unsaved = () => started && !gameOver(state) && serialize(state) !== savedText;
-
-// Leaving an unsaved game takes a second click. Nothing is written first, so
-// that loading your own file really takes you back to your last save.
+// Replacing a game that is not in a file takes a second click. Nothing is written
+// first, so that loading your own file really takes you back to where it was.
 function mayLeave(action: "new" | "load"): boolean {
-  if (confirming === action || !unsaved()) return true;
+  if (confirming === action || (started && gameOver(state))) return true;
+  const current = started ? serialize(state) : readBrowserSave();
+  if (current === null || current === fileText) return true;
   confirming = action;
   renderMenu();
   return false;
@@ -245,18 +259,32 @@ function play(next: GameState): void {
   mountUi();
 }
 
+function continueGame(): void {
+  menuError = null;
+  const loaded = deserialize(readBrowserSave() ?? "");
+  if (!loaded) {
+    menuError = "load";
+    renderMenu();
+    return;
+  }
+  play(loaded);
+  menuOpen = gameOver(loaded) !== null;
+  renderMenu();
+}
+
 async function startNewGame(): Promise<void> {
   menuError = null;
   if (!mayLeave("new")) return;
   confirming = null;
   forgetFile();
-  savedText = "";
-  savedAt = null;
+  fileText = "";
+  fileAt = null;
   play(newGameState());
   menuOpen = false;
   renderMenu();
-  // choosing no file is fine: the game runs unsaved until "save" in the menu
-  if (filesSupported() && (await chooseSaveFile())) await save();
+  // where a file can be rewritten, ask for one now; cancelling is fine
+  if (filesSupported()) await chooseSaveFile();
+  await save();
 }
 
 async function loadGame(): Promise<void> {
@@ -273,10 +301,11 @@ async function loadGame(): Promise<void> {
   }
   picked.keep();
   play(loaded);
-  savedText = serialize(loaded);
-  savedAt = loaded.minute;
+  fileText = serialize(loaded);
+  fileAt = loaded.minute;
   menuOpen = gameOver(loaded) !== null;
   renderMenu();
+  await save();
 }
 
 // not while the menu is up: the game is paused, and the player may be about to reload
@@ -284,10 +313,10 @@ setInterval(() => void (menuOpen || save()), AUTOSAVE_MS);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") void save();
 });
+// Leaving the page: the browser save is instant, so warn only if it is refused.
 window.addEventListener("beforeunload", (e) => {
-  if (!unsaved()) return;
-  void save();
-  e.preventDefault();
+  if (!started || gameOver(state)) return;
+  if (!writeBrowserSave(serialize(state))) e.preventDefault();
 });
 
 // Pointer position on the floor, in dots.
