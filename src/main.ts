@@ -12,6 +12,7 @@ import { RACK, SERVERS } from "./data/equipment";
 import { ensureOffer, refuseOffer, signOffer } from "./sim/contracts";
 import { gameOver } from "./sim/outcome";
 import { moveServer, repairClim, repairServer } from "./sim/faults";
+import { replyMail } from "./sim/mails";
 import { rackRect } from "./sim/geometry";
 import { isTidy } from "./sim/contracts";
 import { actionsFor, type Action, type ActionSet } from "./ui/actions";
@@ -23,7 +24,6 @@ import { step } from "./sim/step";
 import { placedItem } from "./ui/catalog";
 import { mountLeftPanel } from "./ui/leftpanel";
 import { mountRightPanel } from "./ui/rightpanel";
-import { listIncidents } from "./ui/incidents";
 import { showMenu } from "./ui/menu";
 import {
   chooseLoadFile, chooseSaveFile, downloadSave, fileName, filesSupported, forgetFile,
@@ -206,15 +206,16 @@ function pickServer(id: number | null): void {
   carrying = false;
 }
 
-// A fresh breakdown drops fast forward back to normal speed, so it can be handled.
-let broken = 0;
+// A new mail or cooling breakdown drops fast forward back to normal speed.
+let waitingFor = 0;
 function watchFaults(): void {
-  const waiting = listIncidents(state).filter((i) => (i.type === "server" ? i.server.fault : i.clim.fault)!.until === null).length;
-  if (waiting > broken) {
+  const clims = room.clims.filter((c) => c.fault && c.fault.until === null).length;
+  const waiting = clims + state.mails.filter((m) => !m.handled).length;
+  if (waiting > waitingFor) {
     if (speed > 1) speed = 1;
     refresh();
   }
-  broken = waiting;
+  waitingFor = waiting;
 }
 
 function refresh(): void {
@@ -260,6 +261,11 @@ function mountUi(): void {
     () => state,
     (id) => { signOffer(state, id); refresh(); },
     (id) => { refuseOffer(state, id); refresh(); },
+    (id, answer) => {
+      const refused = replyMail(state, id, answer);
+      if (refused) pushLog(state, refused);
+      refresh();
+    },
   );
   toolbar = mountToolbar(
     document.getElementById("bottom")!,
@@ -368,7 +374,7 @@ function play(next: GameState): void {
   tidySince = new Map(next.contracts.map((c) => [c.id, -Infinity]));
   help?.close();
   help = null;
-  broken = 0;
+  waitingFor = 0;
   tour = null;
   room = state.site.rooms[0]!;
   started = true;
@@ -589,7 +595,7 @@ function clientMarks(now: number): Clients {
 let help: ReturnType<typeof showFirstHelp> | null = null;
 function firstHelp(): void {
   if (!help) {
-    if (state.faultSeen || tour || menuOpen || !listIncidents(state).some((i) => i.type === "server")) return;
+    if (state.faultSeen || tour || menuOpen || state.mails.length === 0) return;
     state.faultSeen = true;
     const resume = speed || 1;
     speed = 0;

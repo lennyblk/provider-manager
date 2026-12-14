@@ -264,3 +264,5 @@ h2 { margin: 0 0 6px; font: inherit; }
 .uline[data-pick] { cursor: pointer; }
 .uline.picked { outline: 1px solid var(--hi); }
 .msg { margin: 4px 0; color: var(--hi); }
+.cactions.replies { flex-wrap: wrap; }
+.cactions.replies button { white-space: nowrap; }

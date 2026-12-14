@@ -30,7 +30,7 @@ test("servers under contract break down now and then, free ones never", () => {
   addServer(spare, spare.site.rooms[0]!, 21, 21, "web");
   for (let i = 0; i < 60 * 24 * 10; i++) { s.minute++; stepFaults(s); spare.minute++; stepFaults(spare); }
   expect(rackOf(s).servers.every((x) => x.fault)).toBe(true);
-  expect(s.log.some((e) => e.code === "server-freeze" || e.code === "server-part")).toBe(true);
+  expect(s.log.some((e) => e.code.startsWith("server-"))).toBe(false); // the journal never gives it away
   expect(rackOf(spare).servers[0]!.fault).toBeUndefined();
 });
 

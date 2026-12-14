@@ -1,0 +1,15 @@
+// Support mails: how often clients write for nothing, how long they wait, and
+// what each answer does to their satisfaction (real: there is a problem).
+export const MAILS = {
+  falsePerHour: 1 / 48, // per contract
+  slowPerHour: 1 / 4, // per contract with a throttled server
+  deadlineMinutes: 90,
+  creditHours: 2, // a gesture costs this many hours of the contract
+  ack: { real: 4, false: -3 },
+  credit: { real: 10, false: 3 },
+  deny: { real: -15, false: 5 },
+  ignore: { real: -12, false: -6 },
+  repCaught: -2,
+  repFirm: 0.5,
+  repIgnored: -1,
+};

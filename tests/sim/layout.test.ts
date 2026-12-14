@@ -5,7 +5,7 @@ import { addServer, placeRack } from "../../src/sim/actions";
 import { contractStatus, isTidy, signOffer, stepContracts } from "../../src/sim/contracts";
 import { moveServer, repairServer, stepFaults } from "../../src/sim/faults";
 import { createGameState, type GameState } from "../../src/sim/state";
-import { listIncidents } from "../../src/ui/incidents";
+import { stepMails } from "../../src/sim/mails";
 
 const racks = (s: GameState) => s.site.rooms[0]!.racks;
 // Two racks; `split` puts one web server in each, then a two-server contract is signed.
@@ -61,7 +61,8 @@ test("rebooting a healthy server takes it down for nothing, with no client messa
   expect(repairServer(s, racks(s)[0]!, x.id)).toBeNull();
   expect(x.fault).toMatchObject({ kind: "reboot", until: s.minute + FAULTS.rebootMinutes });
   expect(contractStatus(s, s.contracts[0]!)).toMatchObject({ down: 1, perHourNow: 15 });
-  expect(listIncidents(s)).toEqual([]);
+  stepMails(s);
+  expect(s.mails.filter((m) => m.real)).toEqual([]);
 });
 
 test("moving a server pauses it, then it serves again from its new rack", () => {

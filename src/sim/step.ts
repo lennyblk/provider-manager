@@ -3,6 +3,7 @@ import { stepContracts } from "./contracts";
 import { stepFaults } from "./faults";
 import { isThrottled, stepHeat } from "./heat";
 import { pushLog } from "./log";
+import { stepMails } from "./mails";
 import { usedKw } from "./power";
 import type { GameState } from "./state";
 
@@ -22,4 +23,5 @@ export function step(state: GameState): void {
   state.cash -= (usedKw(state.site) * CONFIG.kwhPrice) / 60;
   stepFaults(state);
   stepContracts(state);
+  stepMails(state);
 }

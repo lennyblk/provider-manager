@@ -10,9 +10,7 @@ import type { Clim, GameState, Rack, Refusal } from "./state";
 // period, and clims once there is such a contract. Free spares never do, and a
 // new player is left alone while setting up.
 export function stepFaults(state: GameState): void {
-  const live = new Map(
-    state.contracts.filter((c) => state.minute > c.signedAt + CONTRACTS.graceMinutes).map((c) => [c.id, c.client]),
-  );
+  const live = new Set(state.contracts.filter((c) => state.minute > c.signedAt + CONTRACTS.graceMinutes).map((c) => c.id));
   for (const room of state.site.rooms) {
     for (const rack of room.racks) {
       for (const server of rack.servers) {
@@ -23,14 +21,12 @@ export function stepFaults(state: GameState): void {
           }
           continue;
         }
-        const client = server.contractId === null ? undefined : live.get(server.contractId);
-        if (client === undefined) continue;
+        if (server.contractId === null || !live.has(server.contractId)) continue;
         const factor = (rack.hot ? FAULTS.hotFactor : 1) / 60;
         const roll = random(state);
         if (roll >= (FAULTS.freezePerHour + FAULTS.partPerHour) * factor) continue;
         const kind = roll < FAULTS.freezePerHour * factor ? "freeze" : "part";
-        server.fault = { kind, since: state.minute, until: null };
-        pushLog(state, `server-${kind}`, rack.no, client);
+        server.fault = { kind, since: state.minute, until: null }; // the client will write
       }
     }
     for (const clim of room.clims) {

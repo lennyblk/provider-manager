@@ -1,63 +1,71 @@
-import { FAULTS } from "../data/faults";
-import { fmtClock, fmtPct, t } from "../i18n";
-import type { Clim, GameState, Rack, Server } from "../sim/state";
+import { MAILS } from "../data/mails";
+import { fmtClock, fmtEur, fmtPct, t } from "../i18n";
+import { creditPrice, type Answer } from "../sim/mails";
+import type { Clim, Contract, GameState, Mail } from "../sim/state";
 import { el, row } from "./dom";
 
-export type Incident =
-  | { type: "server"; rack: Rack; server: Server; client: string | null }
-  | { type: "clim"; clim: Clim };
-
-// Everything broken, oldest first: the one closest to penalties on top.
-export function listIncidents(state: GameState): Incident[] {
-  const out: (Incident & { since: number })[] = [];
-  for (const room of state.site.rooms) {
-    for (const rack of room.racks) {
-      for (const server of rack.servers) {
-        if (server.fault?.kind !== "freeze" && server.fault?.kind !== "part") continue; // own reboots and moves are no news
-        const client = state.contracts.find((c) => c.id === server.contractId)?.client ?? null;
-        out.push({ type: "server", rack, server, client, since: server.fault.since });
-      }
-    }
-    for (const clim of room.clims) if (clim.fault) out.push({ type: "clim", clim, since: clim.fault.since });
-  }
-  return out.sort((a, b) => a.since - b.since);
-}
-
-const minutes = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`);
 const VARIANTS = 3;
 
-// What the client (or the room's sensor) writes. It names the contract and what
-// they notice, never the machine: finding it is the player's job.
-function card(state: GameState, i: Incident): HTMLElement {
-  const fault = i.type === "server" ? i.server.fault! : i.clim.fault!;
-  const box = el("div", "ccard late");
+// One client mail. It names the contract and what they notice, never the machine.
+function mailCard(state: GameState, m: Mail, c: Contract): HTMLElement {
+  const box = el("div", m.handled ? "ccard" : "ccard late");
   const head = el("div", "chead");
-  if (i.type === "server") {
-    const contract = state.contracts.find((c) => c.id === i.server.contractId);
-    head.append(el("span", "hi", i.client ?? ""), el("span", "cno", contract ? `#${contract.no}` : ""));
-    const v = (fault.since % VARIANTS) as 0 | 1 | 2;
-    box.append(head, el("p", "msg", t(`msg.${fault.kind as "freeze" | "part"}.${v}`)));
-    const left = fault.since + FAULTS.toleranceMinutes - state.minute;
-    box.append(row(t("fault.penalty"), left > 0 ? `${t("fault.in")} ${minutes(left)}` : t("fault.running"), left > 0 ? "heat" : "alert"));
-  } else {
-    head.append(el("span", "hi", t("msg.sensor")));
-    box.append(head, el("p", "msg", t("msg.clim")));
+  head.append(el("span", "hi", c.client), el("span", "cno", `#${c.no}`));
+  const v = (m.id % VARIANTS) as 0 | 1 | 2;
+  box.append(head, el("p", "msg", t(`msg.${m.topic}.${v}`)));
+  if (m.handled) {
+    box.append(el("div", "cold", t("mail.handled")));
+    return box;
   }
-  if (fault.until !== null) box.append(row(t("fault.repairing"), fmtClock(fault.until), "cold"));
+  box.append(row(t("mail.before"), fmtClock(m.sentAt + MAILS.deadlineMinutes), "heat"));
+  const actions = el("div", "cactions replies");
+  const answers: [Answer, string][] = [["ack", t("mail.ack")], ["credit", `${t("mail.credit")} ${fmtEur(creditPrice(c))}`], ["deny", t("mail.deny")]];
+  for (const [answer, label] of answers) {
+    const b = el("button", answer, label);
+    b.type = "button";
+    b.dataset.reply = `${m.id}:${answer}`;
+    actions.append(b);
+  }
+  box.append(actions);
   return box;
 }
 
-// The messages about what is broken.
-export function mountIncidents(root: HTMLElement, getState: () => GameState): { update(): void } {
+// The room's own sensor: the only breakdown nobody has to guess.
+function climCard(clim: Clim): HTMLElement {
+  const box = el("div", "ccard late");
+  box.append(el("div", "chead", t("msg.sensor")), el("p", "msg", t("msg.clim")));
+  if (clim.fault!.until !== null) box.append(row(t("fault.repairing"), fmtClock(clim.fault!.until), "cold"));
+  return box;
+}
+
+// Client mails, oldest first, and broken cooling units.
+export function mountIncidents(
+  root: HTMLElement,
+  getState: () => GameState,
+  onReply: (mailId: number, answer: Answer) => void,
+): { update(): void } {
+  // mousedown, not click: the list is rebuilt often (see the left panel).
+  root.addEventListener("mousedown", (e) => {
+    if (e.button !== 0 || e.detail > 1) return;
+    const what = (e.target as HTMLElement).closest<HTMLButtonElement>("button")?.dataset.reply;
+    if (!what) return;
+    const [id, answer] = what.split(":");
+    onReply(Number(id), answer as Answer);
+  });
   let last = "";
   return {
     update() {
       const state = getState();
-      const list = listIncidents(state);
+      const cards: HTMLElement[] = [];
+      for (const room of state.site.rooms) for (const clim of room.clims) if (clim.fault) cards.push(climCard(clim));
+      for (const m of state.mails) {
+        const c = state.contracts.find((x) => x.id === m.contractId);
+        if (c) cards.push(mailCard(state, m, c));
+      }
       const next = el("div");
-      if (list.length > 0) {
+      if (cards.length > 0) {
         const s = el("section", "messages");
-        s.append(el("h2", "alert", `${t("panel.incidents")} (${list.length})`), ...list.map((i) => card(state, i)));
+        s.append(el("h2", "alert", `${t("panel.incidents")} (${cards.length})`), ...cards);
         next.append(s);
       }
       if (next.innerHTML === last) return;

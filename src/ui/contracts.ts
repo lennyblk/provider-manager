@@ -41,9 +41,7 @@ function contractCard(state: GameState, c: Contract): HTMLElement {
   top.append(el("span", "hi", c.client), el("span", "cno", `#${c.no}`));
   const st = contractStatus(state, c);
   const inGrace = state.minute <= c.signedAt + CONTRACTS.graceMinutes;
-  const [label, cls] = st.down > 0
-    ? [t("contract.outage"), "alert"]
-    : c.late
+  const [label, cls] = c.late
     ? [t("contract.late"), "alert"]
     : st.assigned < c.count && inGrace
       ? [t("contract.grace"), "heat"]
@@ -60,7 +58,7 @@ function contractCard(state: GameState, c: Contract): HTMLElement {
     row(t("contract.satisfaction"), `${Math.round(c.satisfaction)} %`, c.satisfaction >= SATISFACTION.happy ? "cold" : c.satisfaction >= SATISFACTION.unhappy ? "heat" : "alert"),
   );
   if (c.count > 1) card.append(row(t("contract.layout"), t(st.tidy ? "contract.tidy" : "contract.scattered"), st.tidy ? "cold" : "heat"));
-  if (st.down > 0) card.append(row(t("contract.down"), String(st.down), "alert"));
+
   if (st.penaltyPerHour > 0) card.append(row(t("contract.penalty"), `−${fmtEurRate(st.penaltyPerHour)}`, "alert"));
   card.append(row(t("contract.ends"), fmtClock(c.endsAt), "dim"));
   return card;

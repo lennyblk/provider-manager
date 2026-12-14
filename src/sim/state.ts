@@ -54,9 +54,9 @@ export interface Room {
 }
 
 export type LogCode = Refusal | "rack-hot" | "rack-ok" | "offer-new" | "contract-signed" | "contract-late" | "contract-done" | "save-failed"
-  | "server-freeze" | "server-part" | "server-fixed" | "clim-fault" | "clim-fixed" | "contract-down" | "contract-lost";
+  | "mail-good" | "mail-bad" | "server-freeze" | "server-part" | "server-fixed" | "clim-fault" | "clim-fixed" | "contract-down" | "contract-lost";
 
-export type RepCause = "down" | "missing" | "hot" | "good" | "done" | "done-bad" | "lost";
+export type RepCause = "down" | "missing" | "hot" | "good" | "done" | "done-bad" | "lost" | "caught" | "firm" | "ignored";
 
 export interface RepEvent {
   minute: number;
@@ -70,6 +70,20 @@ export interface LogEntry {
   code: LogCode;
   ref: number; // number of the object concerned as the player sees it (rack no), 0 if none
   name?: string; // name shown with the line, e.g. a contract's client
+}
+
+export type MailTopic = "freeze" | "part" | "slow";
+
+// A client writing to support. Whether there is anything wrong (real) and which
+// server (serverId) are never shown: finding out is the player's job.
+export interface Mail {
+  id: number;
+  contractId: number;
+  topic: MailTopic;
+  serverId: number | null;
+  real: boolean;
+  sentAt: number;
+  handled: boolean; // answered "on it", waiting for the fix
 }
 
 export interface Site {
@@ -107,6 +121,7 @@ export interface GameState {
   offers: Offer[];
   contracts: Contract[];
   repEvents: RepEvent[];
+  mails: Mail[];
   nextContractNo: number;
   faultSeen?: boolean; // the first-breakdown help has been shown
   rng: number; // seed of the game's random numbers
@@ -151,6 +166,7 @@ export function createGameState(seed = 1): GameState {
     offers: [],
     contracts: [],
     repEvents: [],
+    mails: [],
     nextContractNo: 1,
     rng: seed,
     lastHour: { revenue: 0, penalties: 0 },

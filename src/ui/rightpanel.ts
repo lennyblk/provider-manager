@@ -1,6 +1,7 @@
 import { fmtClock, t } from "../i18n";
 import type { GameState, LogEntry } from "../sim/state";
 import { mountContracts } from "./contracts";
+import type { Answer } from "../sim/mails";
 import { el } from "./dom";
 import { mountIncidents, reputationSection } from "./incidents";
 
@@ -17,6 +18,7 @@ export function logLine(e: LogEntry): { text: string; cls: string } {
   if (e.code === "server-fixed") return { text: `${rack()} · ${t("log.server-fixed")}`, cls: "cold" };
   if (e.code === "clim-fault" || e.code === "clim-fixed") return { text: t(`log.${e.code}`), cls: e.code === "clim-fault" ? "alert" : "cold" };
   if (e.code === "contract-down" || e.code === "contract-lost") return { text: `${e.name ?? ""} · ${t(`log.${e.code}`)}`, cls: "alert" };
+  if (e.code === "mail-good" || e.code === "mail-bad") return { text: `${e.name ?? ""} · ${t(`log.${e.code}`)}`, cls: e.code === "mail-good" ? "cold" : "alert" };
   return { text: t(`refuse.${e.code}`), cls: "heat" };
 }
 
@@ -25,12 +27,13 @@ export function mountRightPanel(
   getState: () => GameState,
   onSign: (id: number) => void,
   onRefuse: (id: number) => void,
+  onReply: (mailId: number, answer: Answer) => void,
 ): { update(): void } {
   const broken = el("div");
   const business = el("div");
   const rep = el("div");
   root.append(broken, rep, business);
-  const incidents = mountIncidents(broken, getState);
+  const incidents = mountIncidents(broken, getState, onReply);
   const contracts = mountContracts(business, getState, onSign, onRefuse);
   const s = el("section");
   s.append(el("h2", "dim", t("panel.log")));
