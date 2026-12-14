@@ -9,5 +9,5 @@ export const UPGRADES = {
   antiDdos: { price: 5000, perHour: 20, unlock: 8 },
   sparePrice: 300,
   spareReplaceMinutes: 15, // fitting a part already on the shelf
-  sla: { chance: 0.25, pay: 1.5, toleranceMinutes: 20, penaltyRatio: 10 }, // "99,9 %" offers
+  sla: { chance: 0.25, pay: 1.5, toleranceMinutes: 30, penaltyRatio: 6 }, // "99,9 %" offers
 };

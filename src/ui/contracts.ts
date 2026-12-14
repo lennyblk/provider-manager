@@ -23,6 +23,9 @@ function offerCard(state: GameState, o: Offer): HTMLElement {
     row(t("offer.margin"), fmtEurRate(e.marginPerHour)),
   );
   if (o.sla) card.append(row(t("contract.level"), t("contract.sla"), "heat"), el("p", "dim", t("contract.slaNote")));
+  // what it brings in over its whole length, once the servers to buy are paid
+  const profit = e.marginPerHour * o.days * 24 - e.buyCost;
+  card.append(row(t("offer.profit"), fmtEur(profit), profit >= 0 ? "cold" : "alert"));
   if (e.paybackHours !== null) card.append(row(t("offer.payback"), `${Math.ceil(e.paybackHours)} h`));
   card.append(row(t("offer.expires"), fmtClock(o.expiresAt), "dim"));
   const actions = el("div", "cactions");

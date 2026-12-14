@@ -1,4 +1,7 @@
 import { expect, test } from "vitest";
+import { CONFIG } from "../../src/data/config";
+import { CONTRACTS } from "../../src/data/contracts";
+import { SERVERS } from "../../src/data/equipment";
 import { addServer, placeClim, placeRack } from "../../src/sim/actions";
 import { signOffer } from "../../src/sim/contracts";
 import { filterAttack } from "../../src/sim/events";
@@ -46,4 +49,35 @@ test("a neglected business goes under, a tended one does not", () => {
   const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
   expect(seeds.filter((n) => play(n, false))).toEqual([]);
   expect(seeds.filter((n) => play(n, true)).length).toBeGreaterThanOrEqual(7);
+}, 30_000);
+
+// Buying the servers for a contract must be worth it, even on the shortest one.
+test("every contract pays back the servers bought for it, with a margin", () => {
+  for (const kind of ["web", "storage", "gpu"] as const) {
+    const spec = SERVERS[kind];
+    const hours = CONTRACTS.days[0] * 24;
+    const earned = (CONTRACTS.perServerHour[kind] - spec.kw * CONFIG.kwhPrice) * hours;
+    expect(earned, kind).toBeGreaterThan(spec.price * 1.3);
+  }
+});
+
+// Breakdowns must stay occasional: a fleet of 32 is a few mails per game day's morning, not a flood.
+test("a mid-size fleet writes less than one mail every two game hours", () => {
+  let mails = 0;
+  const seeds = [1, 2, 3, 4, 5];
+  for (const seed of seeds) {
+    const s = business(seed);
+    s.cash = 1e6;
+    const seen = new Set<number>();
+    for (let m = 0; m < 1440; m++) {
+      step(s);
+      for (const x of s.mails) seen.add(x.id);
+      for (const room of s.site.rooms) {
+        for (const rack of room.racks) for (const x of rack.servers) if (x.fault?.until === null) repairServer(s, rack, x.id);
+        for (const c of room.clims) repairClim(s, c);
+      }
+    }
+    mails += seen.size;
+  }
+  expect(mails / seeds.length).toBeLessThan(12);
 }, 30_000);

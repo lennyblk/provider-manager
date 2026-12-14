@@ -155,6 +155,7 @@ export const en: Record<Key, string> = {
   "goal.sold-20": "have {n} servers under contract",
   "goal.cut-held": "ride out a power cut without stopping",
   "goal.sold-40": "have {n} servers under contract",
+  "offer.profit": "total profit",
   "menu.resume": "resume",
   "menu.new": "new game",
   "menu.load": "load a file",

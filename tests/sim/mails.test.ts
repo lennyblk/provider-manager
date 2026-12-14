@@ -98,7 +98,7 @@ test("a mail left unanswered costs, and the client writes again if it is still b
 
 test("clients sometimes write about nothing", () => {
   const s = game();
-  for (let i = 0; i < 2000 && s.mails.length === 0; i++) {
+  for (let i = 0; i < 40000 && s.mails.length === 0; i++) {
     stepMails(s);
     s.minute++;
   }

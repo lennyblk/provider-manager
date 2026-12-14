@@ -153,6 +153,7 @@ export const fr = {
   "goal.sold-20": "avoir {n} serveurs sous contrat",
   "goal.cut-held": "tenir une coupure de courant sans t'arrêter",
   "goal.sold-40": "avoir {n} serveurs sous contrat",
+  "offer.profit": "bénéfice total",
   "menu.resume": "reprendre",
   "menu.new": "nouvelle partie",
   "menu.load": "charger un fichier",

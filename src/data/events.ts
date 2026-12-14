@@ -1,5 +1,5 @@
 // The pressure on a running business. Times in game minutes, money in euros.
-export const RENT = { perHour: 30, perRackHour: 10, freeMinutes: 24 * 60 }; // the first day is free
+export const RENT = { perHour: 30, perRackHour: 5, freeMinutes: 24 * 60 }; // the first day is free
 
 export const EVENTS = {
   everyMinutes: [6 * 60, 14 * 60] as [number, number], // between two events
