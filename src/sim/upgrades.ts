@@ -39,6 +39,19 @@ export function buyAutoSupport(state: GameState): Refusal | null {
   return refused;
 }
 
+export function buyUps(state: GameState): Refusal | null {
+  const refused = pay(state, UPGRADES.ups);
+  if (!refused) state.ups += 1;
+  return refused;
+}
+
+export function buyAntiDdos(state: GameState): Refusal | null {
+  if (state.antiDdos) return null;
+  const refused = pay(state, UPGRADES.antiDdos);
+  if (!refused) state.antiDdos = true;
+  return refused;
+}
+
 export function hireTech(state: GameState): Refusal | null {
   const refused = pay(state, UPGRADES.tech);
   if (!refused) {
@@ -60,6 +73,8 @@ export function upkeepPerHour(state: GameState): number {
   return (
     (state.monitoring ? UPGRADES.monitoring.perHour : 0) +
     (state.autoSupport ? UPGRADES.autoSupport.perHour : 0) +
+    (state.antiDdos ? UPGRADES.antiDdos.perHour : 0) +
+    state.ups * UPGRADES.ups.perHour +
     dogs * UPGRADES.watchdog.perHour +
     state.techs * UPGRADES.tech.perHour
   );

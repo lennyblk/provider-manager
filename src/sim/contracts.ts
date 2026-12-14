@@ -3,7 +3,10 @@ import { CONTRACTS } from "../data/contracts";
 import { FAULTS, SATISFACTION } from "../data/faults";
 import { RACK, SERVERS, type ServerKind } from "../data/equipment";
 import { UPGRADES } from "../data/upgrades";
+import { RENT, EVENTS } from "../data/events";
+import { powered, running, silencedSince } from "./events";
 import { pushLog } from "./log";
+import { random } from "./random";
 import { usedKw } from "./power";
 import { upkeepPerHour } from "./upgrades";
 import { changeRep } from "./reputation";
@@ -12,14 +15,7 @@ import type { Contract, GameState, Offer, Rack, Server } from "./state";
 const DAY = 1440;
 const KINDS: ServerKind[] = ["web", "storage", "gpu"];
 
-// Seeded random number in [0, 1) (mulberry32); advances the game's seed.
-export function random(state: GameState): number {
-  state.rng = (state.rng + 0x6d2b79f5) | 0;
-  let t = state.rng;
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-}
+export { random };
 
 const pick = <T>(state: GameState, list: readonly T[]): T => list[Math.floor(random(state) * list.length)]!;
 
@@ -127,10 +123,12 @@ export function isTidy(state: GameState, c: Contract): boolean {
 
 export function contractStatus(state: GameState, c: Contract): ContractStatus {
   const mine = allServers(state).filter((x) => x.server.contractId === c.id);
-  const working = mine.filter((x) => !x.server.fault);
+  const silenced = silencedSince(state, c.id); // a power cut or an attack
+  const working = silenced === null ? mine.filter((x) => !x.server.fault) : [];
   // a move is a planned pause: it earns nothing but upsets nobody
-  const down = mine.filter((x) => x.server.fault && x.server.fault.kind !== "move");
-  const overdue = down.filter((x) => state.minute - x.server.fault!.since > (c.sla ? UPGRADES.sla.toleranceMinutes : FAULTS.toleranceMinutes)).length;
+  const down = silenced === null ? mine.filter((x) => x.server.fault && x.server.fault.kind !== "move") : mine;
+  const tolerance = c.sla ? UPGRADES.sla.toleranceMinutes : FAULTS.toleranceMinutes;
+  const overdue = down.filter((x) => state.minute - (silenced ?? x.server.fault!.since) > tolerance).length;
   const hot = working.filter((x) => x.rack.hot).length;
   const per = c.perHour / c.count;
   const inGrace = state.minute <= c.signedAt + CONTRACTS.graceMinutes;
@@ -155,8 +153,32 @@ function close(state: GameState, c: Contract): void {
 }
 
 // What the site makes per hour right now: contract revenue minus electricity and penalties.
+export function rentPerHour(state: GameState): number {
+  return state.minute >= CONFIG.startMinute + RENT.freeMinutes ? RENT.perHour : 0;
+}
+
+// A spare for a traffic spike: a free server of the kind, installed and working.
+export function hasSpare(state: GameState, kind: ServerKind): boolean {
+  return allServers(state).some((x) => x.server.kind === kind && x.server.contractId === null && !x.server.fault);
+}
+
+// Asks for more money. A good reputation helps; a refusal loses the offer.
+export function haggle(state: GameState, id: number): void {
+  const o = state.offers.find((x) => x.id === id);
+  if (!o || o.negotiated) return;
+  const { base, perReputation, raise } = CONTRACTS.haggle;
+  if (random(state) < base + (perReputation * state.reputation) / 100) {
+    o.perHour = Math.round(o.perHour * raise);
+    o.negotiated = true;
+  } else {
+    refuseOffer(state, id);
+    pushLog(state, "offer-gone", o.id, o.client);
+  }
+}
+
 export function netPerHour(state: GameState): number {
-  let net = -usedKw(state.site) * CONFIG.kwhPrice - upkeepPerHour(state);
+  const elec = powered(state) ? usedKw(state.site) * CONFIG.kwhPrice : 0;
+  let net = -elec - upkeepPerHour(state) - rentPerHour(state);
   for (const c of state.contracts) {
     const st = contractStatus(state, c);
     net += st.perHourNow - st.penaltyPerHour;
@@ -174,6 +196,7 @@ export function stepContracts(state: GameState): void {
   }
 
   assign(state);
+  state.cash -= rentPerHour(state) / 60;
   const R = CONTRACTS.rep;
   const S = SATISFACTION;
   for (const c of [...state.contracts]) {
@@ -185,7 +208,14 @@ export function stepContracts(state: GameState): void {
     if (late && !c.late) pushLog(state, missing > 0 ? "contract-late" : "contract-down", c.id, c.client);
     c.late = late;
 
-    const good = st.assigned === c.count && st.down === 0 && st.hot === 0;
+    // a traffic spike: a spare absorbs it and is paid for, without one it hurts
+    const spiking = running(state, "spike") && state.event!.contractId === c.id;
+    const absorbed = spiking && hasSpare(state, c.kind);
+    if (absorbed) {
+      state.cash += ((c.perHour / c.count) * EVENTS.spike.spareShare) / 60;
+      c.satisfaction = Math.min(100, c.satisfaction + EVENTS.spike.mood / 60);
+    } else if (spiking) c.satisfaction += EVENTS.spike.moodShort / 60;
+    const good = st.assigned === c.count && st.down === 0 && st.hot === 0 && !(spiking && !absorbed);
     const mood = good
       ? S.perGoodHour
       : missing * S.perMissingServerHour + st.down * S.perDownServerHour + st.hot * S.perHotServerHour;

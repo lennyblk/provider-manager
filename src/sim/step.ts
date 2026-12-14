@@ -1,5 +1,6 @@
 import { CONFIG } from "../data/config";
 import { stepContracts } from "./contracts";
+import { powered, running, stepEvents } from "./events";
 import { stepFaults } from "./faults";
 import { isThrottled, stepHeat } from "./heat";
 import { pushLog } from "./log";
@@ -11,8 +12,10 @@ import { stepUpgrades } from "./upgrades";
 // Advance the game by one minute.
 export function step(state: GameState): void {
   state.minute += 1;
+  stepEvents(state);
+  const power = powered(state);
   for (const room of state.site.rooms) {
-    stepHeat(room);
+    stepHeat(room, running(state, "heatwave"), power);
     for (const rack of room.racks) {
       const hot = isThrottled(room, rack);
       if (hot !== rack.hot) {
@@ -21,7 +24,7 @@ export function step(state: GameState): void {
       }
     }
   }
-  state.cash -= (usedKw(state.site) * CONFIG.kwhPrice) / 60;
+  if (power) state.cash -= (usedKw(state.site) * CONFIG.kwhPrice) / 60;
   stepFaults(state);
   stepUpgrades(state);
   stepContracts(state);

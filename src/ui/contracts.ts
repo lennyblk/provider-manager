@@ -33,6 +33,12 @@ function offerCard(state: GameState, o: Offer): HTMLElement {
   refuse.type = "button";
   refuse.dataset.refuse = String(o.id);
   actions.append(sign, refuse);
+  if (!o.negotiated) {
+    const ask = el("button", "haggle", t("offer.haggle"));
+    ask.type = "button";
+    ask.dataset.haggle = String(o.id);
+    actions.append(ask);
+  }
   card.append(actions);
   return card;
 }
@@ -73,6 +79,7 @@ export function mountContracts(
   getState: () => GameState,
   onSign: (id: number) => void,
   onRefuse: (id: number) => void,
+  onHaggle: (id: number) => void,
 ): { update(): void } {
   // mousedown, not click: the list is rebuilt often (see the left panel).
   root.addEventListener("mousedown", (e) => {
@@ -80,6 +87,7 @@ export function mountContracts(
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
     if (b?.dataset.sign) onSign(Number(b.dataset.sign));
     else if (b?.dataset.refuse) onRefuse(Number(b.dataset.refuse));
+    else if (b?.dataset.haggle) onHaggle(Number(b.dataset.haggle));
   });
   let last = "";
   return {

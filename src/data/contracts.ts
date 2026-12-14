@@ -13,6 +13,7 @@ export const CONTRACTS = {
   offerEveryMinutes: 150, // mean time between offers at reputation 50
   penaltyRatio: 2, // a missing server costs this many times what it would earn
   tidyBonus: 0.1, // extra pay when a contract sits in as few racks as it can
+  haggle: { base: 0.1, perReputation: 0.8, raise: 1.15 }, // chance of a yes, and what it adds
   throttledRatio: 0.5, // a server in a throttled rack earns this share
   rep: {
     perMissingServerHour: -1.2,

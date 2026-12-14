@@ -4,6 +4,7 @@ import { UPGRADES } from "../data/upgrades";
 import { CLIM, RACK, SERVERS } from "../data/equipment";
 import { fmtEur, fmtEurRate, fmtKw, fmtTemp, t } from "../i18n";
 import { isThrottled, rackTemp } from "../sim/heat";
+import { rentPerHour } from "../sim/contracts";
 import { soldServers, upkeepPerHour } from "../sim/upgrades";
 import { rackKw, rackU } from "../sim/power";
 import type { Clim, GameState, Rack, Room } from "../sim/state";
@@ -17,7 +18,7 @@ function section(title: string): HTMLElement {
   return s;
 }
 
-export type Upgrade = "monitoring" | "spare" | "hire" | "fire" | "autoSupport";
+export type Upgrade = "monitoring" | "spare" | "hire" | "fire" | "autoSupport" | "ups" | "antiDdos";
 
 function investments(state: GameState): HTMLElement {
   const s = section(t("panel.invest"));
@@ -57,6 +58,11 @@ function investments(state: GameState): HTMLElement {
   item(t("upg.autoSupport"), state.autoSupport ? t("upg.on") : "", t("upg.autoSupportHelp"),
     state.autoSupport ? null : lock(u.autoSupport.unlock, true), price(u.autoSupport),
     ...(state.autoSupport ? [] : [button("autoSupport", price(u.autoSupport))]));
+  item(t("upg.ups"), state.ups > 0 ? String(state.ups) : "", t("upg.upsHelp"),
+    state.ups > 0 ? null : lock(u.ups.unlock), price(u.ups), button("ups", `+1 · ${price(u.ups)}`));
+  item(t("upg.antiDdos"), state.antiDdos ? t("upg.on") : "", t("upg.antiDdosHelp"),
+    state.antiDdos ? null : lock(u.antiDdos.unlock), price(u.antiDdos),
+    ...(state.antiDdos ? [] : [button("antiDdos", price(u.antiDdos))]));
   return s;
 }
 
@@ -72,6 +78,7 @@ function summary(state: GameState, room: Room): HTMLElement {
     row(t("room.cooling"), `${fmtKw(sum.coolingKw)} / ${fmtKw(sum.coolingCapKw)}`, "cold"),
     row(t("top.power"), `${fmtKw(sum.usedKw)} / ${fmtKw(sum.capKw)}`),
     row(t("card.elec"), fmtEurRate(sum.elecPerHour)),
+    row(t("room.rent"), rentPerHour(state) > 0 ? fmtEurRate(rentPerHour(state)) : t("room.rentFree"), rentPerHour(state) > 0 ? "heat" : "dim"),
   );
   return s;
 }

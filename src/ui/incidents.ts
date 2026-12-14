@@ -1,7 +1,9 @@
+import { EVENTS } from "../data/events";
 import { MAILS } from "../data/mails";
+import { hasSpare } from "../sim/contracts";
 import { fmtClock, fmtEur, fmtPct, t } from "../i18n";
 import { creditPrice, type Answer } from "../sim/mails";
-import type { Clim, Contract, GameState, Mail } from "../sim/state";
+import type { Clim, Contract, GameEvent, GameState, Mail } from "../sim/state";
 import { probe } from "../sim/upgrades";
 import { el, row } from "./dom";
 
@@ -41,16 +43,48 @@ function climCard(clim: Clim): HTMLElement {
   return box;
 }
 
-// Client mails, oldest first, and broken cooling units.
+// What is coming or going on, and what can be done about it.
+function eventCard(state: GameState, e: GameEvent): HTMLElement {
+  const box = el("div", "ccard late");
+  const client = state.contracts.find((c) => c.id === e.contractId);
+  box.append(el("div", "chead", t(`event.${e.kind}`)), el("p", "msg", t(`event.${e.kind}.text`)));
+  if (client) box.append(row(t("card.client"), `${client.client} #${client.no}`));
+  box.append(state.minute < e.startsAt ? row(t("event.starts"), fmtClock(e.startsAt), "heat") : row(t("event.ends"), fmtClock(e.endsAt), "dim"));
+  if (e.kind === "powercut") {
+    const held = state.ups * EVENTS.upsMinutes;
+    box.append(row(t("upg.ups"), held > 0 ? `${held} min` : "0", held > 0 ? "cold" : "alert"));
+  }
+  if (e.kind === "spike" && client) {
+    const ok = hasSpare(state, client.kind);
+    box.append(el("div", ok ? "cold" : "alert", t(ok ? "event.spareOk" : "event.spareNeeded", { kind: t(`short.${client.kind}`) })));
+  }
+  if (e.kind === "ddos") {
+    if (state.antiDdos) box.append(el("div", "cold", t("event.protected")));
+    else if (state.minute < e.endsAt - EVENTS.ddos.filterMinutes) {
+      const actions = el("div", "cactions");
+      const b = el("button", "sign", `${t("event.filter")} ${fmtEur(EVENTS.ddos.filterPrice)}`);
+      b.type = "button";
+      b.dataset.filter = "1";
+      actions.append(b);
+      box.append(actions);
+    }
+  }
+  return box;
+}
+
+// The current event, client mails oldest first, and broken cooling units.
 export function mountIncidents(
   root: HTMLElement,
   getState: () => GameState,
   onReply: (mailId: number, answer: Answer) => void,
+  onFilter: () => void,
 ): { update(): void } {
   // mousedown, not click: the list is rebuilt often (see the left panel).
   root.addEventListener("mousedown", (e) => {
     if (e.button !== 0 || e.detail > 1) return;
-    const what = (e.target as HTMLElement).closest<HTMLButtonElement>("button")?.dataset.reply;
+    const pressed = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
+    if (pressed?.dataset.filter) return onFilter();
+    const what = pressed?.dataset.reply;
     if (!what) return;
     const [id, answer] = what.split(":");
     onReply(Number(id), answer as Answer);
@@ -59,7 +93,7 @@ export function mountIncidents(
   return {
     update() {
       const state = getState();
-      const cards: HTMLElement[] = [];
+      const cards: HTMLElement[] = state.event ? [eventCard(state, state.event)] : [];
       for (const room of state.site.rooms) for (const clim of room.clims) if (clim.fault) cards.push(climCard(clim));
       for (const m of state.mails) {
         const c = state.contracts.find((x) => x.id === m.contractId);

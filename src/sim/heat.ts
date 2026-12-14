@@ -1,5 +1,6 @@
 import { CONFIG } from "../data/config";
 import { CLIM } from "../data/equipment";
+import { EVENTS } from "../data/events";
 import { climRect, rackRect, type Rect } from "./geometry";
 import { rackKw } from "./power";
 import type { Clim, Rack, Room } from "./state";
@@ -45,7 +46,9 @@ export function airTemp(room: Room): number {
 // One game minute of heat: diffusion and leak to ambient, racks spread their
 // power over the cells they stand on, then each clim pulls heat from cells in
 // range, nearer cells harder, never more than its capacity.
-export function stepHeat(room: Room): void {
+export function stepHeat(room: Room, heatwave = false, power = true): void {
+  const ambient = H.ambient + (heatwave ? EVENTS.heatwave.ambient : 0);
+  const leak = H.leak * (heatwave ? EVENTS.heatwave.leak : 1);
   const { cw: w, ch: h, temp: T, scratch: N } = room;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -57,16 +60,16 @@ export function stepHeat(room: Room): void {
       if (y > 0) { sum += T[i - w]!; n++; }
       if (y < h - 1) { sum += T[i + w]!; n++; }
       const t = T[i]!;
-      N[i] = t + H.diff * (sum / n - t) - H.leak * (t - H.ambient);
+      N[i] = t + H.diff * (sum / n - t) - leak * (t - ambient);
     }
   }
-  for (const r of room.racks) {
+  for (const r of power ? room.racks : []) {
     const [x0, x1, y0, y1] = cellSpan(room, rackRect(r));
     const each = (rackKw(r) * H.src) / ((x1 - x0 + 1) * (y1 - y0 + 1));
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) N[y * w + x]! += each;
   }
   for (const c of room.clims) {
-    if (c.fault) c.removedKw = 0;
+    if (c.fault || !power) c.removedKw = 0;
     else cool(room, c);
   }
   T.set(N);

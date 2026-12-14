@@ -55,7 +55,7 @@ export interface Room {
 }
 
 export type LogCode = Refusal | "rack-hot" | "rack-ok" | "offer-new" | "contract-signed" | "contract-late" | "contract-done" | "save-failed"
-  | "mail-good" | "mail-bad" | "server-freeze" | "server-part" | "server-fixed" | "clim-fault" | "clim-fixed" | "contract-down" | "contract-lost";
+  | "mail-good" | "mail-bad" | "server-freeze" | "server-part" | "server-fixed" | "clim-fault" | "clim-fixed" | "contract-down" | "contract-lost" | "offer-gone" | "event-heatwave" | "event-powercut" | "event-ddos" | "event-spike" | "event-end";
 
 export type RepCause = "down" | "missing" | "hot" | "good" | "done" | "done-bad" | "lost" | "caught" | "firm" | "ignored";
 
@@ -87,6 +87,16 @@ export interface Mail {
   handled: boolean; // answered "on it", waiting for the fix
 }
 
+export type EventKind = "heatwave" | "powercut" | "ddos" | "spike";
+
+// Announced at its creation, in force from startsAt to endsAt.
+export interface GameEvent {
+  kind: EventKind;
+  startsAt: number;
+  endsAt: number;
+  contractId: number | null; // the client concerned, if only one is
+}
+
 export interface Site {
   capKw: number;
   rooms: Room[];
@@ -101,6 +111,7 @@ export interface Offer {
   perHour: number; // what the whole contract pays per hour when fully served
   days: number;
   expiresAt: number; // game minute
+  negotiated?: boolean; // the price was already haggled
   sla?: boolean; // asks for 99.9 %: pays more, punishes outages much harder
 }
 
@@ -129,6 +140,10 @@ export interface GameState {
   techs: number; // technicians hired
   techBusy: number[]; // for each, the minute they are free again
   autoSupport: boolean;
+  ups: number; // battery sets owned
+  antiDdos: boolean;
+  event?: GameEvent;
+  nextEventAt: number; // 0: not drawn yet
   nextContractNo: number;
   faultSeen?: boolean; // the first-breakdown help has been shown
   rng: number; // seed of the game's random numbers
@@ -179,6 +194,9 @@ export function createGameState(seed = 1): GameState {
     techs: 0,
     techBusy: [],
     autoSupport: false,
+    ups: 0,
+    antiDdos: false,
+    nextEventAt: 0,
     nextContractNo: 1,
     rng: seed,
     lastHour: { revenue: 0, penalties: 0 },

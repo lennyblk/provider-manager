@@ -19,6 +19,9 @@ export function logLine(e: LogEntry): { text: string; cls: string } {
   if (e.code === "clim-fault" || e.code === "clim-fixed") return { text: t(`log.${e.code}`), cls: e.code === "clim-fault" ? "alert" : "cold" };
   if (e.code === "contract-down" || e.code === "contract-lost") return { text: `${e.name ?? ""} · ${t(`log.${e.code}`)}`, cls: "alert" };
   if (e.code === "mail-good" || e.code === "mail-bad") return { text: `${e.name ?? ""} · ${t(`log.${e.code}`)}`, cls: e.code === "mail-good" ? "cold" : "alert" };
+  if (e.code === "offer-gone") return { text: `${e.name ?? ""} · ${t("log.offer-gone")}`, cls: "heat" };
+  if (e.code === "event-heatwave" || e.code === "event-powercut" || e.code === "event-ddos" || e.code === "event-spike" || e.code === "event-end")
+    return { text: t(`log.${e.code}`), cls: e.code === "event-end" ? "cold" : "alert" };
   return { text: t(`refuse.${e.code}`), cls: "heat" };
 }
 
@@ -28,13 +31,15 @@ export function mountRightPanel(
   onSign: (id: number) => void,
   onRefuse: (id: number) => void,
   onReply: (mailId: number, answer: Answer) => void,
+  onHaggle: (id: number) => void,
+  onFilter: () => void,
 ): { update(): void } {
   const broken = el("div");
   const business = el("div");
   const rep = el("div");
   root.append(broken, rep, business);
-  const incidents = mountIncidents(broken, getState, onReply);
-  const contracts = mountContracts(business, getState, onSign, onRefuse);
+  const incidents = mountIncidents(broken, getState, onReply, onFilter);
+  const contracts = mountContracts(business, getState, onSign, onRefuse, onHaggle);
   const s = el("section");
   s.append(el("h2", "dim", t("panel.log")));
   const list = el("div", "log");

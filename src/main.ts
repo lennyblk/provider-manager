@@ -13,7 +13,9 @@ import { ensureOffer, refuseOffer, signOffer } from "./sim/contracts";
 import { gameOver } from "./sim/outcome";
 import { moveServer, repairClim, repairServer } from "./sim/faults";
 import { replyMail } from "./sim/mails";
-import { buyAutoSupport, buyMonitoring, buySpare, buyWatchdog, fireTech, hireTech } from "./sim/upgrades";
+import { haggle } from "./sim/contracts";
+import { filterAttack, powered } from "./sim/events";
+import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyWatchdog, fireTech, hireTech } from "./sim/upgrades";
 import { rackRect } from "./sim/geometry";
 import { isTidy } from "./sim/contracts";
 import { actionsFor, type Action, type ActionSet } from "./ui/actions";
@@ -212,7 +214,7 @@ function pickServer(id: number | null): void {
 let waitingFor = 0;
 function watchFaults(): void {
   const clims = room.clims.filter((c) => c.fault && c.fault.until === null).length;
-  const waiting = clims + state.mails.filter((m) => !m.handled).length;
+  const waiting = clims + state.mails.filter((m) => !m.handled).length + (state.event ? 1 : 0);
   if (waiting > waitingFor) {
     if (speed > 1) speed = 1;
     refresh();
@@ -262,6 +264,8 @@ function mountUi(): void {
       if (what === "monitoring") refused = buyMonitoring(state);
       else if (what === "spare") refused = buySpare(state);
       else if (what === "autoSupport") refused = buyAutoSupport(state);
+      else if (what === "ups") refused = buyUps(state);
+      else if (what === "antiDdos") refused = buyAntiDdos(state);
       else if (what === "hire") refused = hireTech(state);
       else fireTech(state);
       if (refused) pushLog(state, refused);
@@ -275,6 +279,12 @@ function mountUi(): void {
     (id) => { refuseOffer(state, id); refresh(); },
     (id, answer) => {
       const refused = replyMail(state, id, answer);
+      if (refused) pushLog(state, refused);
+      refresh();
+    },
+    (id) => { haggle(state, id); refresh(); },
+    () => {
+      const refused = filterAttack(state);
       if (refused) pushLog(state, refused);
       refresh();
     },
@@ -662,6 +672,11 @@ function frame(now: number): void {
   requests.draw(ctx, cam, room);
   drawFixtures(ctx, room, cam, state.site.capKw, usedKw(state.site), Math.max(0, 1 - (now - flashAt) / FLASH_MS));
   drawEquipment(ctx, room, cam, selectedId, hoverId, clientMarks(now), selectedServer);
+  if (!powered(state)) {
+    // the room goes dark
+    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+    ctx.fillRect(0, 0, viewW, viewH);
+  }
   if (carrying && hover) {
     const to = objectAt(room, hover.x, hover.y);
     const { server } = selection();
