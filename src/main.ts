@@ -333,7 +333,7 @@ async function startNewGame(): Promise<void> {
   fileText = "";
   fileAt = null;
   play(newGameState());
-  if (localStorage.getItem(TUTO_KEY) !== "done") showStep(enterStep(0, state));
+  showStep(enterStep(0, state)); // every new game; "skip" closes it
   menuOpen = false;
   renderMenu();
   // where a file can be rewritten, ask for one now; cancelling is fine
