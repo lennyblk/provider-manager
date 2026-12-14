@@ -20,49 +20,86 @@ function section(title: string): HTMLElement {
 
 export type Upgrade = "monitoring" | "spare" | "hire" | "fire" | "autoSupport" | "ups" | "antiDdos";
 
+// One framed card per investment: name and state, what it does, what it costs,
+// then a full-width button (or why there is none yet).
 function investments(state: GameState): HTMLElement {
   const s = section(t("panel.invest"));
   s.classList.add("invest");
   const sold = soldServers(state);
-  const button = (id: Upgrade, label: string) => {
-    const b = el("button", "buy", label);
+  const button = (id: Upgrade, label: string, cls = "") => {
+    const b = el("button", cls, label);
     b.type = "button";
     b.dataset.buy = id;
     return b;
   };
+  const buy = (id: Upgrade, price: number) => button(id, `${t("upg.buy")} · ${fmtEur(price)}`);
   // why it cannot be bought yet, or null
   const lock = (unlock: number, needsMonitoring = false) =>
     sold < unlock ? t("upg.locked", { n: unlock, have: sold }) : needsMonitoring && !state.monitoring ? t("upg.needsMonitoring") : null;
-  const item = (name: string, status: string, help: string, locked: string | null, cost: string | null, ...buttons: HTMLElement[]) => {
-    const box = el("div", locked ? "upg locked" : "upg");
-    box.append(row(name, status, "cold"), el("p", "dim", help));
-    // the price shows while locked too, so it can be saved for
-    if (locked) box.append(el("div", "heat", locked), ...(cost ? [el("div", "dim", cost)] : []));
-    else box.append(...buttons);
+  interface Card {
+    name: string;
+    owned: string; // shown beside the name once owned, "" before
+    help: string;
+    perHour?: number; // upkeep
+    locked?: string | null;
+    lockedPrice?: number; // shown while locked, so it can be saved for
+    buttons?: HTMLElement[];
+  }
+  const card = (c: Card) => {
+    const box = el("div", `upg${c.locked ? " locked" : c.owned ? " owned" : ""}`);
+    const head = el("div", "upg-head");
+    head.append(el("span", "hi", c.name), el("span", "cold", c.owned));
+    box.append(head, el("p", "dim", c.help));
+    if (c.lockedPrice !== undefined && c.locked) box.append(row(t("card.price"), fmtEur(c.lockedPrice), "dim"));
+    if (c.perHour !== undefined) box.append(row(t("upg.perHour"), fmtEurRate(c.perHour), "heat"));
+    if (c.locked) box.append(el("div", "upg-lock", c.locked));
+    else if (c.buttons?.length) {
+      const actions = el("div", "upg-actions");
+      actions.append(...c.buttons);
+      box.append(actions);
+    }
     s.append(box);
   };
+
   const upkeep = upkeepPerHour(state);
   if (upkeep > 0) s.append(row(t("upg.upkeep"), fmtEurRate(upkeep), "heat"));
   const u = UPGRADES;
-  const price = (p: { price: number; perHour: number }) => `${fmtEur(p.price)} + ${fmtEurRate(p.perHour)}`;
-
-  item(t("upg.monitoring"), state.monitoring ? t("upg.on") : "", t("upg.monitoringHelp"),
-    state.monitoring ? null : lock(u.monitoring.unlock), price(u.monitoring),
-    ...(state.monitoring ? [] : [button("monitoring", price(u.monitoring))]));
   const dogs = state.site.rooms.reduce((n, room) => n + room.racks.filter((r) => r.watchdog).length, 0);
-  item(t("upg.watchdog"), dogs > 0 ? String(dogs) : "", `${t("upg.watchdogHelp")} ${price(u.watchdog)}.`, lock(u.watchdog.unlock, true), null);
-  item(t("upg.spares"), String(state.spares), t("upg.sparesHelp"), null, null, button("spare", `+1 · ${fmtEur(u.sparePrice)}`));
-  item(t("upg.tech"), state.techs > 0 ? String(state.techs) : "", t("upg.techHelp"),
-    state.techs > 0 ? null : lock(u.tech.unlock), price(u.tech),
-    button("hire", `+1 · ${price(u.tech)}`), ...(state.techs > 0 ? [button("fire", "−1")] : []));
-  item(t("upg.autoSupport"), state.autoSupport ? t("upg.on") : "", t("upg.autoSupportHelp"),
-    state.autoSupport ? null : lock(u.autoSupport.unlock, true), price(u.autoSupport),
-    ...(state.autoSupport ? [] : [button("autoSupport", price(u.autoSupport))]));
-  item(t("upg.ups"), state.ups > 0 ? String(state.ups) : "", t("upg.upsHelp"),
-    state.ups > 0 ? null : lock(u.ups.unlock), price(u.ups), button("ups", `+1 · ${price(u.ups)}`));
-  item(t("upg.antiDdos"), state.antiDdos ? t("upg.on") : "", t("upg.antiDdosHelp"),
-    state.antiDdos ? null : lock(u.antiDdos.unlock), price(u.antiDdos),
-    ...(state.antiDdos ? [] : [button("antiDdos", price(u.antiDdos))]));
+  const count = (n: number) => (n > 0 ? `× ${n}` : "");
+
+  card({
+    name: t("upg.monitoring"), owned: state.monitoring ? t("upg.on") : "", help: t("upg.monitoringHelp"), perHour: u.monitoring.perHour,
+    locked: state.monitoring ? null : lock(u.monitoring.unlock), lockedPrice: u.monitoring.price,
+    buttons: state.monitoring ? [] : [buy("monitoring", u.monitoring.price)],
+  });
+  card({
+    name: t("upg.watchdog"), owned: count(dogs), help: `${t("upg.watchdogHelp")} ${fmtEur(u.watchdog.price)}.`, perHour: u.watchdog.perHour,
+    locked: lock(u.watchdog.unlock, true),
+  });
+  card({
+    name: t("upg.spares"), owned: count(state.spares), help: t("upg.sparesHelp"),
+    buttons: [buy("spare", u.sparePrice)],
+  });
+  card({
+    name: t("upg.tech"), owned: count(state.techs), help: t("upg.techHelp"), perHour: u.tech.perHour,
+    locked: state.techs > 0 ? null : lock(u.tech.unlock), lockedPrice: u.tech.price,
+    buttons: [button("hire", `${t("upg.hire")} · ${fmtEur(u.tech.price)}`), ...(state.techs > 0 ? [button("fire", t("upg.fire"), "minor")] : [])],
+  });
+  card({
+    name: t("upg.autoSupport"), owned: state.autoSupport ? t("upg.on") : "", help: t("upg.autoSupportHelp"), perHour: u.autoSupport.perHour,
+    locked: state.autoSupport ? null : lock(u.autoSupport.unlock, true), lockedPrice: u.autoSupport.price,
+    buttons: state.autoSupport ? [] : [buy("autoSupport", u.autoSupport.price)],
+  });
+  card({
+    name: t("upg.ups"), owned: count(state.ups), help: t("upg.upsHelp"), perHour: u.ups.perHour,
+    locked: state.ups > 0 ? null : lock(u.ups.unlock), lockedPrice: u.ups.price,
+    buttons: [buy("ups", u.ups.price)],
+  });
+  card({
+    name: t("upg.antiDdos"), owned: state.antiDdos ? t("upg.on") : "", help: t("upg.antiDdosHelp"), perHour: u.antiDdos.perHour,
+    locked: state.antiDdos ? null : lock(u.antiDdos.unlock), lockedPrice: u.antiDdos.price,
+    buttons: state.antiDdos ? [] : [buy("antiDdos", u.antiDdos.price)],
+  });
   return s;
 }
 

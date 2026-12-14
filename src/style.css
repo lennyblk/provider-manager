@@ -266,7 +266,13 @@ h2 { margin: 0 0 6px; font: inherit; }
 .msg { margin: 4px 0; color: var(--hi); }
 .cactions.replies { flex-wrap: wrap; }
 .cactions.replies button { white-space: nowrap; }
-.upg { margin-bottom: 8px; }
-.upg p { margin: 2px 0 4px; }
-.upg button { font: inherit; color: var(--cold); background: none; border: 1px solid var(--line2); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
-.upg button:hover { border-color: var(--hi); }
+.upg { border: 1px solid var(--line2); border-radius: 6px; padding: 8px; margin-bottom: 8px; }
+.upg.owned { border-color: var(--cold); }
+.upg.locked { border-style: dashed; opacity: 0.65; }
+.upg-head { display: flex; justify-content: space-between; gap: 8px; }
+.upg p { margin: 4px 0 6px; }
+.upg-lock { margin-top: 6px; color: var(--heat); }
+.upg-actions { display: flex; gap: 6px; margin-top: 8px; }
+.upg button { flex: 1; font: inherit; font-weight: 600; color: var(--panel); background: var(--cold); border: 1px solid var(--cold); border-radius: 4px; padding: 6px 8px; cursor: pointer; }
+.upg button:hover { filter: brightness(1.15); }
+.upg button.minor { flex: 0 0 auto; color: var(--txt); background: none; border-color: var(--line2); font-weight: 400; }
