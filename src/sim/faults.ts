@@ -1,6 +1,7 @@
 import { CONTRACTS } from "../data/contracts";
 import { RACK, SERVERS } from "../data/equipment";
 import { FAULTS } from "../data/faults";
+import { UPGRADES } from "../data/upgrades";
 import { isTidy, random } from "./contracts";
 import { pushLog } from "./log";
 import { rackU } from "./power";
@@ -27,6 +28,7 @@ export function stepFaults(state: GameState): void {
         if (roll >= (FAULTS.freezePerHour + FAULTS.partPerHour) * factor) continue;
         const kind = roll < FAULTS.freezePerHour * factor ? "freeze" : "part";
         server.fault = { kind, since: state.minute, until: null }; // the client will write
+        if (state.monitoring) pushLog(state, `server-${kind}`, rack.no);
       }
     }
     for (const clim of room.clims) {
@@ -49,12 +51,14 @@ export function repairServer(state: GameState, rack: Rack, serverId: number): Re
   const server = rack.servers.find((s) => s.id === serverId);
   if (!server || (server.fault && server.fault.until !== null)) return null;
   const kind = server.fault?.kind ?? "reboot";
-  const price = kind === "part" ? FAULTS.partPrice[server.kind] : 0;
+  const stocked = kind === "part" && state.spares > 0;
+  const price = kind === "part" && !stocked ? FAULTS.partPrice[server.kind] : 0;
   if (price > state.cash) return "cash";
   state.cash -= price;
+  if (stocked) state.spares -= 1;
   const contract = state.contracts.find((c) => c.id === server.contractId);
   const speed = contract && contract.count > 1 && isTidy(state, contract) ? FAULTS.tidyRepairFactor : 1;
-  const minutes = (kind === "part" ? FAULTS.replaceMinutes : FAULTS.rebootMinutes) * speed;
+  const minutes = (stocked ? UPGRADES.spareReplaceMinutes : kind === "part" ? FAULTS.replaceMinutes : FAULTS.rebootMinutes) * speed;
   server.fault = { kind, since: server.fault?.since ?? state.minute, until: state.minute + minutes };
   return null;
 }

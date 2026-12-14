@@ -1,5 +1,6 @@
 import { CONFIG } from "../data/config";
 import { CONTRACTS } from "../data/contracts";
+import { UPGRADES } from "../data/upgrades";
 import { CLIM, GRID_UPGRADE, RACK, SERVERS } from "../data/equipment";
 import { en } from "./en";
 import { fr, type Key } from "./fr";
@@ -54,6 +55,9 @@ function gameSlots(): Record<string, string> {
     refund: fmtPct(CONFIG.refundRatio * 100),
     startKw: fmtKw(CONFIG.startCapKw),
     grace: `${CONTRACTS.graceMinutes / 60} h`,
+    spareMin: String(UPGRADES.spareReplaceMinutes),
+    techDelay: String(UPGRADES.tech.delayMinutes),
+    slaTolerance: String(UPGRADES.sla.toleranceMinutes),
   };
 }
 

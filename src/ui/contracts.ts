@@ -22,6 +22,7 @@ function offerCard(state: GameState, o: Offer): HTMLElement {
     row(t("offer.need"), e.missing > 0 ? `${e.missing} · ${fmtEur(e.buyCost)}` : "0", e.missing > 0 ? "heat" : "hi"),
     row(t("offer.margin"), fmtEurRate(e.marginPerHour)),
   );
+  if (o.sla) card.append(row(t("contract.level"), t("contract.sla"), "heat"), el("p", "dim", t("contract.slaNote")));
   if (e.paybackHours !== null) card.append(row(t("offer.payback"), `${Math.ceil(e.paybackHours)} h`));
   card.append(row(t("offer.expires"), fmtClock(o.expiresAt), "dim"));
   const actions = el("div", "cactions");
@@ -57,6 +58,8 @@ function contractCard(state: GameState, c: Contract): HTMLElement {
     row(t("card.earns"), fmtEurRate(st.perHourNow), "cold"),
     row(t("contract.satisfaction"), `${Math.round(c.satisfaction)} %`, c.satisfaction >= SATISFACTION.happy ? "cold" : c.satisfaction >= SATISFACTION.unhappy ? "heat" : "alert"),
   );
+  if (c.sla) card.append(row(t("contract.level"), t("contract.sla"), "heat"));
+  if (state.monitoring && st.down > 0) card.append(row(t("contract.down"), String(st.down), "alert"));
   if (c.count > 1) card.append(row(t("contract.layout"), t(st.tidy ? "contract.tidy" : "contract.scattered"), st.tidy ? "cold" : "heat"));
 
   if (st.penaltyPerHour > 0) card.append(row(t("contract.penalty"), `−${fmtEurRate(st.penaltyPerHour)}`, "alert"));

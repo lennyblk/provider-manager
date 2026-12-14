@@ -100,6 +100,7 @@ export interface Offer {
   perHour: number; // what the whole contract pays per hour when fully served
   days: number;
   expiresAt: number; // game minute
+  sla?: boolean; // asks for 99.9 %: pays more, punishes outages much harder
 }
 
 // A signed offer. Its servers are those whose contractId is its id.
@@ -122,6 +123,10 @@ export interface GameState {
   contracts: Contract[];
   repEvents: RepEvent[];
   mails: Mail[];
+  monitoring: boolean;
+  spares: number; // replacement parts on the shelf
+  tech: boolean; // a technician is hired
+  techBusyUntil: number;
   nextContractNo: number;
   faultSeen?: boolean; // the first-breakdown help has been shown
   rng: number; // seed of the game's random numbers
@@ -167,6 +172,10 @@ export function createGameState(seed = 1): GameState {
     contracts: [],
     repEvents: [],
     mails: [],
+    monitoring: false,
+    spares: 0,
+    tech: false,
+    techBusyUntil: 0,
     nextContractNo: 1,
     rng: seed,
     lastHour: { revenue: 0, penalties: 0 },

@@ -266,3 +266,7 @@ h2 { margin: 0 0 6px; font: inherit; }
 .msg { margin: 4px 0; color: var(--hi); }
 .cactions.replies { flex-wrap: wrap; }
 .cactions.replies button { white-space: nowrap; }
+.upg { margin-bottom: 8px; }
+.upg p { margin: 2px 0 4px; }
+.upg button { font: inherit; color: var(--cold); background: none; border: 1px solid var(--line2); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+.upg button:hover { border-color: var(--hi); }

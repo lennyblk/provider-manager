@@ -2,6 +2,7 @@ import { CONFIG } from "../data/config";
 import { CONTRACTS } from "../data/contracts";
 import { FAULTS, SATISFACTION } from "../data/faults";
 import { RACK, SERVERS, type ServerKind } from "../data/equipment";
+import { UPGRADES } from "../data/upgrades";
 import { pushLog } from "./log";
 import { usedKw } from "./power";
 import { changeRep } from "./reputation";
@@ -28,15 +29,12 @@ export function makeOffer(state: GameState): Offer {
   const top = lo + Math.round(((hi - lo) * state.reputation) / 100);
   const count = lo + Math.floor(random(state) * (top - lo + 1));
   const [d0, d1] = CONTRACTS.days;
-  return {
-    id: state.nextId++,
-    client: pick(state, CONTRACTS.clients),
-    kind,
-    count,
-    perHour: count * CONTRACTS.perServerHour[kind],
-    days: d0 + Math.floor(random(state) * (d1 - d0 + 1)),
-    expiresAt: state.minute + CONTRACTS.replyMinutes,
-  };
+  const id = state.nextId++;
+  const client = pick(state, CONTRACTS.clients);
+  const days = d0 + Math.floor(random(state) * (d1 - d0 + 1));
+  const sla = random(state) < UPGRADES.sla.chance;
+  const perHour = Math.round(count * CONTRACTS.perServerHour[kind] * (sla ? UPGRADES.sla.pay : 1));
+  return { id, client, kind, count, perHour, days, expiresAt: state.minute + CONTRACTS.replyMinutes, sla };
 }
 
 function addOffer(state: GameState, o: Offer): void {
@@ -48,7 +46,7 @@ function addOffer(state: GameState, o: Offer): void {
 export function ensureOffer(state: GameState): void {
   if (state.offers.length > 0) return;
   const count = 2;
-  addOffer(state, { ...makeOffer(state), kind: "web", count, perHour: count * CONTRACTS.perServerHour.web });
+  addOffer(state, { ...makeOffer(state), kind: "web", count, perHour: count * CONTRACTS.perServerHour.web, sla: false });
 }
 
 function allServers(state: GameState): { server: Server; rack: Rack }[] {
@@ -131,7 +129,7 @@ export function contractStatus(state: GameState, c: Contract): ContractStatus {
   const working = mine.filter((x) => !x.server.fault);
   // a move is a planned pause: it earns nothing but upsets nobody
   const down = mine.filter((x) => x.server.fault && x.server.fault.kind !== "move");
-  const overdue = down.filter((x) => state.minute - x.server.fault!.since > FAULTS.toleranceMinutes).length;
+  const overdue = down.filter((x) => state.minute - x.server.fault!.since > (c.sla ? UPGRADES.sla.toleranceMinutes : FAULTS.toleranceMinutes)).length;
   const hot = working.filter((x) => x.rack.hot).length;
   const per = c.perHour / c.count;
   const inGrace = state.minute <= c.signedAt + CONTRACTS.graceMinutes;
@@ -145,7 +143,7 @@ export function contractStatus(state: GameState, c: Contract): ContractStatus {
     overdue,
     hot,
     perHourNow: per * (working.length - hot + hot * CONTRACTS.throttledRatio) * bonus,
-    penaltyPerHour: (missing + overdue) * per * CONTRACTS.penaltyRatio,
+    penaltyPerHour: (missing + overdue) * per * (c.sla ? UPGRADES.sla.penaltyRatio : CONTRACTS.penaltyRatio),
   };
 }
 
@@ -157,7 +155,7 @@ function close(state: GameState, c: Contract): void {
 
 // What the site makes per hour right now: contract revenue minus electricity and penalties.
 export function netPerHour(state: GameState): number {
-  let net = -usedKw(state.site) * CONFIG.kwhPrice;
+  let net = -usedKw(state.site) * CONFIG.kwhPrice - (state.tech ? UPGRADES.tech.perHour : 0);
   for (const c of state.contracts) {
     const st = contractStatus(state, c);
     net += st.perHourNow - st.penaltyPerHour;

@@ -13,6 +13,7 @@ import { ensureOffer, refuseOffer, signOffer } from "./sim/contracts";
 import { gameOver } from "./sim/outcome";
 import { moveServer, repairClim, repairServer } from "./sim/faults";
 import { replyMail } from "./sim/mails";
+import { buyMonitoring, buySpare, toggleTech } from "./sim/upgrades";
 import { rackRect } from "./sim/geometry";
 import { isTidy } from "./sim/contracts";
 import { actionsFor, type Action, type ActionSet } from "./ui/actions";
@@ -253,6 +254,14 @@ function mountUi(): void {
     () => selectedServer,
     (id) => {
       pickServer(id);
+      refresh();
+    },
+    (what) => {
+      let refused = null;
+      if (what === "monitoring") refused = buyMonitoring(state);
+      else if (what === "spare") refused = buySpare(state);
+      else toggleTech(state);
+      if (refused) pushLog(state, refused);
       refresh();
     },
   );

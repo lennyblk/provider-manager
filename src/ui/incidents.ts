@@ -2,6 +2,7 @@ import { MAILS } from "../data/mails";
 import { fmtClock, fmtEur, fmtPct, t } from "../i18n";
 import { creditPrice, type Answer } from "../sim/mails";
 import type { Clim, Contract, GameState, Mail } from "../sim/state";
+import { probe } from "../sim/upgrades";
 import { el, row } from "./dom";
 
 const VARIANTS = 3;
@@ -13,6 +14,8 @@ function mailCard(state: GameState, m: Mail, c: Contract): HTMLElement {
   head.append(el("span", "hi", c.client), el("span", "cno", `#${c.no}`));
   const v = (m.id % VARIANTS) as 0 | 1 | 2;
   box.append(head, el("p", "msg", t(`msg.${m.topic}.${v}`)));
+  const seen = probe(state, m);
+  if (seen) box.append(row(t("upg.monitoring"), seen.length === 0 ? t("mail.probeOk") : seen.map((n) => t("log.rack", { n })).join(", "), seen.length === 0 ? "cold" : "alert"));
   if (m.handled) {
     box.append(el("div", "cold", t("mail.handled")));
     return box;

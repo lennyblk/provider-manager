@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { CONTRACTS } from "../../src/data/contracts";
+import { UPGRADES } from "../../src/data/upgrades";
 import { SATISFACTION } from "../../src/data/faults";
 import { addServer, placeRack } from "../../src/sim/actions";
 import {
@@ -28,7 +29,7 @@ test("offers are drawn from the data, sized by reputation, and paid per server",
     const [lo, hi] = CONTRACTS.count[o.kind];
     expect(o.count).toBeGreaterThanOrEqual(lo);
     expect(o.count).toBeLessThanOrEqual(hi);
-    expect(o.perHour).toBeCloseTo(o.count * CONTRACTS.perServerHour[o.kind], 6);
+    expect(o.perHour).toBe(Math.round(o.count * CONTRACTS.perServerHour[o.kind] * (o.sla ? UPGRADES.sla.pay : 1)));
     expect(o.days).toBeGreaterThanOrEqual(CONTRACTS.days[0]);
     expect(o.expiresAt).toBe(s.minute + CONTRACTS.replyMinutes);
   }

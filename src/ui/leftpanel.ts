@@ -1,5 +1,6 @@
 import { CONFIG } from "../data/config";
 import { CONTRACTS } from "../data/contracts";
+import { UPGRADES } from "../data/upgrades";
 import { CLIM, RACK, SERVERS } from "../data/equipment";
 import { fmtEur, fmtEurRate, fmtKw, fmtTemp, t } from "../i18n";
 import { isThrottled, rackTemp } from "../sim/heat";
@@ -12,6 +13,29 @@ import { resolveSelection, roomSummary } from "./selection";
 function section(title: string): HTMLElement {
   const s = el("section");
   s.append(el("h2", "dim", title));
+  return s;
+}
+
+export type Upgrade = "monitoring" | "spare" | "tech";
+
+function investments(state: GameState): HTMLElement {
+  const s = section(t("panel.invest"));
+  const item = (id: Upgrade, name: string, status: string, help: string, button: string | null) => {
+    const box = el("div", "upg");
+    box.append(row(name, status, "cold"), el("p", "dim", help));
+    if (button !== null) {
+      const b = el("button", "buy", button);
+      b.type = "button";
+      b.dataset.buy = id;
+      box.append(b);
+    }
+    s.append(box);
+  };
+  item("monitoring", t("upg.monitoring"), state.monitoring ? t("upg.on") : "", t("upg.monitoringHelp"),
+    state.monitoring ? null : `${t("upg.buy")} · ${fmtEur(UPGRADES.monitoringPrice)}`);
+  item("spare", t("upg.spares"), String(state.spares), t("upg.sparesHelp"), `+1 · ${fmtEur(UPGRADES.sparePrice)}`);
+  item("tech", t("upg.tech"), state.tech ? t("upg.on") : "", t("upg.techHelp"),
+    state.tech ? t("upg.fire") : `${t("upg.hire")} · ${fmtEurRate(UPGRADES.tech.perHour)}`);
   return s;
 }
 
@@ -110,16 +134,20 @@ export function mountLeftPanel(
   onRemoveServer: (rackId: number, serverId: number) => void,
   getServer: () => number | null,
   onPick: (serverId: number) => void,
+  onBuy: (what: Upgrade) => void,
 ): { update(): void } {
   // mousedown, not click: the panel is rebuilt several times a second and a
   // click whose press and release land on two different builds is lost.
-  root.addEventListener("mousedown", (e) => {
+  // Assigned, not added: this element outlives a remount (new game, language).
+  root.onmousedown = (e) => {
     const picked = (e.target as HTMLElement).closest<HTMLElement>("[data-pick]");
     if (picked && !(e.target as HTMLElement).closest("button") && e.button === 0) return onPick(Number(picked.dataset.pick));
+    const buy = (e.target as HTMLElement).closest<HTMLElement>("[data-buy]");
+    if (buy && isRemovePress(e)) return onBuy(buy.dataset.buy as Upgrade);
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button.remove");
     if (!b || !isRemovePress(e)) return;
     onRemoveServer(Number(b.dataset.rack), Number(b.dataset.server));
-  });
+  };
   let last = "";
   return {
     update() {
@@ -131,7 +159,7 @@ export function mountLeftPanel(
       const target = resolveSelection(room, getSelected());
       if (!target) sel.append(el("p", "dim", t("panel.none")));
       else sel.append(...(target.kind === "rack" ? rackCard(state, room, target.rack, getServer()) : climCard(target.clim)));
-      next.append(sel);
+      next.append(sel, investments(state));
       if (next.innerHTML === last) return;
       last = next.innerHTML;
       root.replaceChildren(...next.childNodes);
