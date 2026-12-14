@@ -79,7 +79,7 @@ export function mountContracts(
     update() {
       const state = getState();
       const next = el("div");
-      const offers = el("section");
+      const offers = el("section", "offers");
       offers.append(el("h2", "dim", `${t("panel.offers")} (${state.offers.length})`));
       if (state.offers.length === 0) offers.append(el("p", "dim", t("offer.none")));
       for (const o of state.offers) offers.append(offerCard(state, o));

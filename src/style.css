@@ -227,8 +227,28 @@ h2 { margin: 0 0 6px; font: inherit; }
 .menubox > button:hover { color: var(--hi); border-color: var(--dim); }
 .menubox .langs { margin: 8px auto 0; }
 
-.tuto { position: absolute; left: 10px; top: 10px; width: min(300px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--panel); border: 1px solid var(--cold); border-radius: 6px; }
-.tuto[hidden] { display: none; }
-.tuto p { margin: 0; }
+/* the tutorial card: moved next to what must be clicked, arrow towards it */
+.tuto { --accent: var(--cold); position: fixed; left: 280px; top: 52px; z-index: 10; width: 300px; max-width: calc(100vw - 16px); background: var(--panel); border: 2px solid var(--accent); border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); transition: left 0.25s, top 0.25s; }
+.tuto[hidden], .tuto-spot[hidden] { display: none; }
+.tuto-body { display: flex; flex-direction: column; gap: 6px; padding: 12px; }
+.tuto p { margin: 0; color: var(--hi); }
+.tuto-head { display: flex; justify-content: space-between; align-items: center; }
+.tuto-head .langs button { height: 18px; }
+.tuto-title { font-weight: 700; color: var(--accent); }
+.tuto .k { font-weight: 700; }
+.tuto .k.hi { color: var(--hi); text-decoration: underline; text-underline-offset: 3px; }
+.tuto .k.web { color: var(--web); }
+.tuto .k.storage { color: var(--storage); }
+.tuto .k.gpu { color: var(--gpu); }
+.tuto .k.cold { color: var(--cold); }
+.tuto .k.heat { color: var(--heat); }
 .tuto .cactions { align-items: center; justify-content: space-between; }
 .tuto .cactions button { flex: 0 0 auto; padding: 3px 12px; }
+.tuto-arrow { position: absolute; width: 12px; height: 12px; background: var(--panel); border: solid var(--accent); border-width: 2px 0 0 2px; display: none; }
+.tuto[data-side] .tuto-arrow { display: block; }
+.tuto[data-side="right"] .tuto-arrow { left: -8px; top: calc(var(--arrow) - 6px); transform: rotate(-45deg); }
+.tuto[data-side="left"] .tuto-arrow { right: -8px; top: calc(var(--arrow) - 6px); transform: rotate(135deg); }
+.tuto[data-side="below"] .tuto-arrow { top: -8px; left: calc(var(--arrow) - 6px); transform: rotate(45deg); }
+.tuto[data-side="above"] .tuto-arrow { bottom: -8px; left: calc(var(--arrow) - 6px); transform: rotate(225deg); }
+.tuto-spot { --accent: var(--cold); position: fixed; z-index: 9; pointer-events: none; border: 2px solid var(--accent); border-radius: 6px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); animation: tuto-blink 0.9s ease-in-out infinite; }
+@keyframes tuto-blink { 50% { opacity: 0.15; } }

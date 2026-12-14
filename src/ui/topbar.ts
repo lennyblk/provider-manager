@@ -53,6 +53,7 @@ export function mountTopbar(
   const gaugeFill = el("i");
   gauge.append(gaugeFill);
   power.parentElement!.append(gauge);
+  power.parentElement!.dataset.stat = "power";
   const air = labelled(root, "top.air");
   const rep = labelled(root, "top.reputation");
 

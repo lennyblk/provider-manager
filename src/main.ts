@@ -1,7 +1,7 @@
 import "./style.css";
 import { pickLang, setLang, type Lang } from "./i18n";
 import { advanceClock } from "./loop";
-import { clampCamera, pan, startCamera, toWorld, wheelFactor, zoomAt, type Camera } from "./render/camera";
+import { clampCamera, DOT, pan, startCamera, toScreen, toWorld, wheelFactor, zoomAt, type Camera } from "./render/camera";
 import { drawEquipment, drawGhost } from "./render/equipment";
 import { PALETTE } from "./render/palette";
 import { buildLinks, drawLinks, Requests } from "./render/links";
@@ -29,7 +29,7 @@ import { mountToolbar } from "./ui/toolbar";
 import { mountTopbar } from "./ui/topbar";
 import { mountZoom } from "./ui/zoom";
 import { mountTutorial } from "./ui/tutorial";
-import { enterStep, tickTour, type Tour } from "./ui/tutorial-steps";
+import { enterStep, STEPS, targetOf, tickTour, type Target, type Tour } from "./ui/tutorial-steps";
 
 // Every new game draws different offers.
 const newGameState = () => createGameState(Date.now() >>> 0);
@@ -117,6 +117,31 @@ function showStep(next: Tour | null): void {
   localStorage.setItem(TUTO_KEY, next ? String(next.step) : "done");
   tutoCard.update(tour);
 }
+// Where the tutorial's target is on screen, and its colour.
+let aimed = ""; // element already scrolled into view
+function aim(target: Target | null): void {
+  if (!target) return tutoCard.point(null, "cold");
+  if ("dom" in target) {
+    const found = target.dom.map((s) => document.querySelector(s)).find((e) => e !== null);
+    if (!found) return tutoCard.point(null, target.accent);
+    if (aimed !== target.dom[0]) {
+      document.getElementById("bottom")!.scrollTop = 0; // back up after an item further down
+      found.scrollIntoView({ block: "nearest" });
+    }
+    aimed = target.dom[0]!;
+    const r = found.getBoundingClientRect();
+    return tutoCard.point({ x: r.x, y: r.y, w: r.width, h: r.height }, target.accent);
+  }
+  aimed = "";
+  const view = canvas.getBoundingClientRect();
+  const [sx, sy] = toScreen(cam, target.rect.x, target.rect.y);
+  const w = target.rect.w * DOT * cam.zoom;
+  const h = target.rect.h * DOT * cam.zoom;
+  // kept at the edge of the view when the spot is scrolled out of it
+  const x = view.x + Math.min(Math.max(sx, 0), Math.max(0, viewW - w));
+  const y = view.y + Math.min(Math.max(sy, 0), Math.max(0, viewH - h));
+  tutoCard.point({ x, y, w, h }, target.accent);
+}
 // Picks up a tutorial left half way.
 function resumeTour(): void {
   const kept = localStorage.getItem(TUTO_KEY);
@@ -187,11 +212,12 @@ function mountUi(): void {
     (factor) => zoomView(viewW / 2, viewH / 2, factor),
     () => zoomView(viewW / 2, viewH / 2, 1 / cam.zoom),
   );
-  tutoCard = mountTutorial(
-    document.getElementById("view")!,
-    () => showStep(enterStep(tour!.step + 1, state)),
-    () => showStep(null),
-  );
+  tutoCard = mountTutorial({
+    next: () => showStep(enterStep(tour!.step + 1, state)),
+    skip: () => showStep(null),
+    lang: chooseLang,
+  });
+  aimed = "";
   tutoCard.update(tour);
   refresh();
 }
@@ -481,6 +507,7 @@ function frame(now: number): void {
     const next = tickTour(tour, state);
     if (next !== tour) showStep(next);
   }
+  if (tour && !menuOpen) aim(targetOf(STEPS[tour.step]!, state, tool));
   drawRoom(ctx, room, cam);
   const under = hover ? objectAt(room, hover.x, hover.y) : null;
   const hoverId = under ? (under.kind === "rack" ? under.rack.id : under.clim.id) : null;
