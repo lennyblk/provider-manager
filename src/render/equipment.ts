@@ -87,7 +87,7 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
     setFont(ctx, fs);
     const temp = rackTemp(room, rack);
     pair(ctx, x + pad, x + w - pad, y + pad / 2 + fs / 2,
-      [t("log.rack").replace("{n}", String(rack.no)), `n°${rack.no}`], P.hi,
+      [t("log.rack", { n: rack.no }), t("log.rackShort", { n: rack.no })], P.hi,
       fmtTemp(temp), hot ? P.alert : P.heat);
     pair(ctx, x + pad, x + w - pad, y + h - pad / 2 - fs / 2,
       [`${rackU(rack)}/${RACK.u}U`, `${rackU(rack)}U`], P.dim,

@@ -4,7 +4,7 @@ import { mountContracts } from "./contracts";
 import { el } from "./dom";
 
 export function logLine(e: LogEntry): { text: string; cls: string } {
-  const rack = () => t("log.rack").replace("{n}", String(e.ref));
+  const rack = () => t("log.rack", { n: e.ref });
   if (e.code === "rack-hot") return { text: `${rack()} · ${t("log.rack-hot")}`, cls: "alert" };
   if (e.code === "rack-ok") return { text: `${rack()} · ${t("log.rack-ok")}`, cls: "cold" };
   if (e.code === "offer-new" || e.code === "contract-signed" || e.code === "contract-late" || e.code === "contract-done") {

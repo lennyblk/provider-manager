@@ -1,3 +1,5 @@
+import { CONFIG } from "../data/config";
+import { CLIM, GRID_UPGRADE, RACK, SERVERS } from "../data/equipment";
 import { en } from "./en";
 import { fr, type Key } from "./fr";
 
@@ -26,12 +28,38 @@ export function setLang(l: Lang): void {
   fmt = makeFormats(l);
 }
 
+// First language: the one saved last time, else the browser's if we have it, else english.
+export function pickLang(saved: string | null, browser: string): Lang {
+  if (saved === "fr" || saved === "en") return saved;
+  return browser.toLowerCase().startsWith("fr") ? "fr" : "en";
+}
+
 export function getLang(): Lang {
   return lang;
 }
 
-export function t(key: Key): string {
-  return DICTS[lang][key];
+// Game numbers quoted in texts, so a balance change never leaves a text behind.
+function gameSlots(): Record<string, string> {
+  return {
+    rackU: `${RACK.u}U`,
+    webU: `${SERVERS.web.u}U`,
+    storageU: `${SERVERS.storage.u}U`,
+    gpuU: `${SERVERS.gpu.u}U`,
+    gpuKw: fmtKw(SERVERS.gpu.kw),
+    climCool: fmtKw(CLIM.coolKw),
+    climKw: fmtKw(CLIM.kw),
+    gridKw: fmtKw(GRID_UPGRADE.addKw),
+    throttle: `${fmt.kw.format(CONFIG.heat.throttleC)} °C`,
+    refund: fmtPct(CONFIG.refundRatio * 100),
+  };
+}
+
+// A text in the current language; {slot}s are filled from vars, then from the game's numbers.
+export function t(key: Key, vars: Record<string, string | number> = {}): string {
+  const text = DICTS[lang][key];
+  if (!text.includes("{")) return text;
+  const slots = gameSlots();
+  return text.replace(/\{(\w+)\}/g, (all, name: string) => String(vars[name] ?? slots[name] ?? all));
 }
 
 export function fmtEur(v: number): string {

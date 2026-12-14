@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
-import { fmtClock, fmtEur, fmtEurRate, fmtKw, fmtPct, fmtTemp, setLang, t } from "../src/i18n";
+import { CONFIG } from "../src/data/config";
+import { CLIM, GRID_UPGRADE, RACK, SERVERS } from "../src/data/equipment";
+import { fmtClock, fmtEur, fmtEurRate, fmtKw, fmtPct, fmtTemp, pickLang, setLang, t, type Key } from "../src/i18n";
 import { fr } from "../src/i18n/fr";
 import { en } from "../src/i18n/en";
 
@@ -59,4 +61,33 @@ test("hourly costs keep cents, so small bills do not round to zero", () => {
   expect(norm(fmtEurRate(0.9))).toBe("0,90 €/h");
   setLang("en");
   expect(fmtEurRate(1.602)).toBe("€1.60/h");
+});
+
+test("the first language is the saved one, else the browser's, else english", () => {
+  expect(pickLang("en", "fr-FR")).toBe("en");
+  expect(pickLang(null, "fr-CA")).toBe("fr");
+  expect(pickLang(null, "de-DE")).toBe("en");
+  expect(pickLang("xx", "fr")).toBe("fr");
+});
+
+test("texts quote the game's own numbers, in both languages", () => {
+  for (const l of ["fr", "en"] as const) {
+    setLang(l);
+    expect(t("refuse.rack-full")).toContain(`${RACK.u}U`);
+    expect(t("log.rack-hot")).toContain(`${CONFIG.heat.throttleC} °C`);
+    expect(t("item.clim.desc")).toContain(fmtKw(CLIM.coolKw));
+    expect(t("item.gpu.desc")).toContain(fmtKw(SERVERS.gpu.kw));
+    expect(t("item.grid.desc")).toContain(fmtKw(GRID_UPGRADE.addKw));
+    expect(t("tool.demolish")).toContain(fmtPct(CONFIG.refundRatio * 100));
+    expect(t("log.rack", { n: 7 })).toMatch(/7/);
+  }
+  setLang("fr");
+});
+
+test("no text is left with an unfilled {slot}", () => {
+  for (const l of ["fr", "en"] as const) {
+    setLang(l);
+    for (const k of Object.keys(fr) as Key[]) if (k !== "log.rack" && k !== "log.rackShort") expect(t(k), k).not.toMatch(/\{\w+\}/);
+  }
+  setLang("fr");
 });

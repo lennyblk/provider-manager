@@ -1,5 +1,5 @@
 import "./style.css";
-import { setLang, type Lang } from "./i18n";
+import { pickLang, setLang, type Lang } from "./i18n";
 import { advanceClock } from "./loop";
 import { clampCamera, pan, startCamera, toWorld, zoomAt, type Camera } from "./render/camera";
 import { drawEquipment, drawGhost } from "./render/equipment";
@@ -66,10 +66,19 @@ function resize(): void {
 new ResizeObserver(resize).observe(canvas);
 resize();
 
-const topbar = mountTopbar(document.getElementById("top")!, () => state, (s) => {
-  speed = s;
-  topbar.update(speed);
-});
+// Language: saved between visits; switching remounts the panels in place,
+// the game itself is untouched.
+const LANG_KEY = "provider-manager.lang";
+function applyLang(l: Lang): void {
+  setLang(l);
+  document.documentElement.lang = l;
+}
+applyLang(pickLang(localStorage.getItem(LANG_KEY), navigator.language));
+
+let topbar: ReturnType<typeof mountTopbar>;
+let left: ReturnType<typeof mountLeftPanel>;
+let right: ReturnType<typeof mountRightPanel>;
+let toolbar: ReturnType<typeof mountToolbar>;
 
 function refresh(): void {
   topbar.update(speed);
@@ -78,38 +87,55 @@ function refresh(): void {
   right.update();
 }
 
-const left = mountLeftPanel(
-  document.getElementById("left")!,
-  () => state,
-  () => selectedId,
-  (rackId, serverId) => {
-    const rack = room.racks.find((r) => r.id === rackId);
-    if (rack) removeServer(state, rack, serverId);
-    refresh();
-  },
-);
-const right = mountRightPanel(
-  document.getElementById("right")!,
-  () => state,
-  (id) => { signOffer(state, id); refresh(); },
-  (id) => { refuseOffer(state, id); refresh(); },
-);
+function mountUi(): void {
+  for (const id of ["top", "left", "right", "bottom"]) document.getElementById(id)!.replaceChildren();
+  topbar = mountTopbar(
+    document.getElementById("top")!,
+    () => state,
+    (s) => {
+      speed = s;
+      topbar.update(speed);
+    },
+    (l) => {
+      localStorage.setItem(LANG_KEY, l);
+      applyLang(l);
+      mountUi();
+    },
+  );
+  left = mountLeftPanel(
+    document.getElementById("left")!,
+    () => state,
+    () => selectedId,
+    (rackId, serverId) => {
+      const rack = room.racks.find((r) => r.id === rackId);
+      if (rack) removeServer(state, rack, serverId);
+      refresh();
+    },
+  );
+  right = mountRightPanel(
+    document.getElementById("right")!,
+    () => state,
+    (id) => { signOffer(state, id); refresh(); },
+    (id) => { refuseOffer(state, id); refresh(); },
+  );
+  toolbar = mountToolbar(
+    document.getElementById("bottom")!,
+    () => state,
+    (t) => {
+      tool = t;
+      picked = [];
+      refresh();
+    },
+    () => {
+      const r = buyGridUpgrade(state);
+      if (!r.ok) pushLog(state, r.reason);
+      refresh();
+    },
+  );
+  refresh();
+}
+mountUi();
 mountPanelResize(document.getElementById("app")!);
-
-const toolbar = mountToolbar(
-  document.getElementById("bottom")!,
-  () => state,
-  (t) => {
-    tool = t;
-    picked = [];
-    refresh();
-  },
-  () => {
-    const r = buyGridUpgrade(state);
-    if (!r.ok) pushLog(state, r.reason);
-    refresh();
-  },
-);
 
 // Pointer position on the floor, in dots.
 function pointAt(e: MouseEvent): [number, number] {
@@ -217,7 +243,7 @@ window.addEventListener("keydown", (e) => {
   refresh();
 });
 
-if (import.meta.env.DEV) Object.assign(window, { state, setLang: (l: Lang) => setLang(l) });
+if (import.meta.env.DEV) Object.assign(window, { state });
 
 let last = performance.now();
 let uiTimer = 0;
