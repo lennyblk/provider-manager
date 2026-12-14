@@ -1,7 +1,7 @@
 import { CONFIG } from "../data/config";
 import { CONTRACTS } from "../data/contracts";
 import { FAULTS, SATISFACTION } from "../data/faults";
-import { SERVERS, type ServerKind } from "../data/equipment";
+import { RACK, SERVERS, type ServerKind } from "../data/equipment";
 import { pushLog } from "./log";
 import { usedKw } from "./power";
 import { changeRep } from "./reputation";
@@ -79,8 +79,13 @@ export function offerEstimate(state: GameState, o: Offer): Estimate {
 function assign(state: GameState): void {
   const servers = allServers(state);
   for (const c of state.contracts) {
-    let have = servers.filter((x) => x.server.contractId === c.id).length;
-    for (const x of servers) {
+    const mine = servers.filter((x) => x.server.contractId === c.id);
+    let have = mine.length;
+    // tidy first: racks already holding the contract, then those with the most free of its kind
+    const free = new Map<Rack, number>();
+    for (const x of servers) if (x.server.kind === c.kind && x.server.contractId === null) free.set(x.rack, (free.get(x.rack) ?? 0) + 1);
+    const rank = (r: Rack) => (mine.some((m) => m.rack === r) ? 100 : 0) + (free.get(r) ?? 0);
+    for (const x of [...servers].sort((a, b) => rank(b.rack) - rank(a.rack))) {
       if (have >= c.count) break;
       if (x.server.kind === c.kind && x.server.contractId === null) {
         x.server.contractId = c.id;
@@ -107,27 +112,39 @@ export function refuseOffer(state: GameState, id: number): void {
 
 export interface ContractStatus {
   assigned: number;
-  down: number; // assigned servers broken down or under repair
+  down: number; // assigned servers broken down or rebooting
+  tidy: boolean; // gathered in as few racks as its servers need
   overdue: number; // down for longer than the client tolerates
   hot: number; // working servers in a throttled rack
   perHourNow: number; // what it pays at the moment
   penaltyPerHour: number;
 }
 
+// Gathered: every server is there, in no more racks than their size calls for.
+export function isTidy(state: GameState, c: Contract): boolean {
+  const mine = allServers(state).filter((x) => x.server.contractId === c.id);
+  return mine.length === c.count && new Set(mine.map((x) => x.rack.id)).size <= Math.ceil((c.count * SERVERS[c.kind].u) / RACK.u);
+}
+
 export function contractStatus(state: GameState, c: Contract): ContractStatus {
   const mine = allServers(state).filter((x) => x.server.contractId === c.id);
-  const down = mine.filter((x) => x.server.fault);
+  const working = mine.filter((x) => !x.server.fault);
+  // a move is a planned pause: it earns nothing but upsets nobody
+  const down = mine.filter((x) => x.server.fault && x.server.fault.kind !== "move");
   const overdue = down.filter((x) => state.minute - x.server.fault!.since > FAULTS.toleranceMinutes).length;
-  const hot = mine.filter((x) => !x.server.fault && x.rack.hot).length;
+  const hot = working.filter((x) => x.rack.hot).length;
   const per = c.perHour / c.count;
   const inGrace = state.minute <= c.signedAt + CONTRACTS.graceMinutes;
   const missing = inGrace ? 0 : c.count - mine.length;
+  const tidy = isTidy(state, c);
+  const bonus = tidy && c.count > 1 ? 1 + CONTRACTS.tidyBonus : 1;
   return {
     assigned: mine.length,
     down: down.length,
+    tidy,
     overdue,
     hot,
-    perHourNow: per * (mine.length - down.length - hot + hot * CONTRACTS.throttledRatio),
+    perHourNow: per * (working.length - hot + hot * CONTRACTS.throttledRatio) * bonus,
     penaltyPerHour: (missing + overdue) * per * CONTRACTS.penaltyRatio,
   };
 }

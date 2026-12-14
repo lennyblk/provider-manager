@@ -1,7 +1,9 @@
 import { CONTRACTS } from "../data/contracts";
+import { RACK, SERVERS } from "../data/equipment";
 import { FAULTS } from "../data/faults";
-import { random } from "./contracts";
+import { isTidy, random } from "./contracts";
 import { pushLog } from "./log";
+import { rackU } from "./power";
 import type { Clim, GameState, Rack, Refusal } from "./state";
 
 // Only what a client relies on can break: servers of a contract past its grace
@@ -16,8 +18,8 @@ export function stepFaults(state: GameState): void {
       for (const server of rack.servers) {
         if (server.fault) {
           if (server.fault.until !== null && state.minute >= server.fault.until) {
+            if (server.fault.kind === "freeze" || server.fault.kind === "part") pushLog(state, "server-fixed", rack.no);
             delete server.fault;
-            pushLog(state, "server-fixed", rack.no);
           }
           continue;
         }
@@ -45,14 +47,32 @@ export function stepFaults(state: GameState): void {
   }
 }
 
-// Starts the repair the player asked for: a reboot for a hang, a paid part otherwise.
+// What the player orders on a server: a reboot for a hang, a paid part for a
+// dead one. Rebooting a healthy server just takes it down for a while.
 export function repairServer(state: GameState, rack: Rack, serverId: number): Refusal | null {
   const server = rack.servers.find((s) => s.id === serverId);
-  if (!server?.fault || server.fault.until !== null) return null;
-  const price = server.fault.kind === "part" ? FAULTS.partPrice[server.kind] : 0;
+  if (!server || (server.fault && server.fault.until !== null)) return null;
+  const kind = server.fault?.kind ?? "reboot";
+  const price = kind === "part" ? FAULTS.partPrice[server.kind] : 0;
   if (price > state.cash) return "cash";
   state.cash -= price;
-  server.fault.until = state.minute + (server.fault.kind === "part" ? FAULTS.replaceMinutes : FAULTS.rebootMinutes);
+  const contract = state.contracts.find((c) => c.id === server.contractId);
+  const speed = contract && contract.count > 1 && isTidy(state, contract) ? FAULTS.tidyRepairFactor : 1;
+  const minutes = (kind === "part" ? FAULTS.replaceMinutes : FAULTS.rebootMinutes) * speed;
+  server.fault = { kind, since: server.fault?.since ?? state.minute, until: state.minute + minutes };
+  return null;
+}
+
+// Moves a healthy server to another rack. Under contract it is off meanwhile.
+export function moveServer(state: GameState, from: Rack, serverId: number, to: Rack): Refusal | null {
+  const i = from.servers.findIndex((s) => s.id === serverId);
+  const server = from.servers[i];
+  if (!server || from === to) return null;
+  if (server.fault) return "occupied";
+  if (rackU(to) + SERVERS[server.kind].u > RACK.u) return "rack-full";
+  from.servers.splice(i, 1);
+  to.servers.push(server);
+  if (server.contractId !== null) server.fault = { kind: "move", since: state.minute, until: state.minute + FAULTS.moveMinutes };
   return null;
 }
 

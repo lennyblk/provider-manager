@@ -242,6 +242,7 @@ h2 { margin: 0 0 6px; font: inherit; }
 .tuto .k.gpu { color: var(--gpu); }
 .tuto .k.cold { color: var(--cold); }
 .tuto .k.heat { color: var(--heat); }
+.tuto .k.alert { color: var(--alert); }
 .tuto .cactions { align-items: center; justify-content: space-between; }
 .tuto .cactions button { flex: 0 0 auto; padding: 3px 12px; }
 .tuto-arrow { position: absolute; width: 12px; height: 12px; background: var(--panel); border: solid var(--accent); border-width: 2px 0 0 2px; display: none; }
@@ -252,3 +253,14 @@ h2 { margin: 0 0 6px; font: inherit; }
 .tuto[data-side="above"] .tuto-arrow { bottom: -8px; left: calc(var(--arrow) - 6px); transform: rotate(225deg); }
 .tuto-spot { --accent: var(--cold); position: fixed; z-index: 9; pointer-events: none; border: 2px solid var(--accent); border-radius: 6px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); animation: tuto-blink 0.9s ease-in-out infinite; }
 @keyframes tuto-blink { 50% { opacity: 0.15; } }
+
+.context[hidden] { display: none; }
+.context .actions { display: flex; gap: 4px; }
+#bottom .context .title { line-height: 1.2; }
+.context button { font: inherit; color: var(--txt); background: none; border: 1px solid var(--line2); border-radius: 4px; padding: 2px 8px; cursor: pointer; white-space: nowrap; }
+.context button:hover:enabled { color: var(--hi); border-color: var(--hi); }
+.context button:disabled { color: var(--dim); opacity: 0.5; cursor: default; }
+.context button.reboot:enabled, .context button.replace, .context button.repair { border-color: var(--cold); color: var(--cold); }
+.uline[data-pick] { cursor: pointer; }
+.uline.picked { outline: 1px solid var(--hi); }
+.msg { margin: 4px 0; color: var(--hi); }

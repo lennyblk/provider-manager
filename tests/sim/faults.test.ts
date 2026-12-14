@@ -48,8 +48,9 @@ test("a reboot is free and takes time; a dead part is paid", () => {
   const cash = s.cash;
   expect(repairServer(s, rack, rack.servers[0]!.id)).toBeNull();
   expect(s.cash).toBe(cash);
-  expect(rack.servers[0]!.fault!.until).toBe(s.minute + FAULTS.rebootMinutes);
-  s.minute += FAULTS.rebootMinutes;
+  const reboot = FAULTS.rebootMinutes * FAULTS.tidyRepairFactor; // gathered in one rack
+  expect(rack.servers[0]!.fault!.until).toBe(s.minute + reboot);
+  s.minute += reboot;
   stepFaults(s);
   expect(rack.servers[0]!.fault).toBeUndefined();
 
@@ -65,7 +66,8 @@ test("a down server earns nothing at once, and costs penalties after the toleran
   const s = served();
   const c = s.contracts[0]!;
   freeze(s);
-  expect(contractStatus(s, c)).toMatchObject({ down: 1, perHourNow: 15, penaltyPerHour: 0 });
+  expect(contractStatus(s, c)).toMatchObject({ down: 1, penaltyPerHour: 0 });
+  expect(contractStatus(s, c).perHourNow).toBeCloseTo(15 * (1 + CONTRACTS.tidyBonus), 6);
   s.minute += FAULTS.toleranceMinutes + 1;
   expect(contractStatus(s, c).penaltyPerHour).toBe(15 * CONTRACTS.penaltyRatio);
 });

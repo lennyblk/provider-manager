@@ -59,6 +59,7 @@ function contractCard(state: GameState, c: Contract): HTMLElement {
     row(t("card.earns"), fmtEurRate(st.perHourNow), "cold"),
     row(t("contract.satisfaction"), `${Math.round(c.satisfaction)} %`, c.satisfaction >= SATISFACTION.happy ? "cold" : c.satisfaction >= SATISFACTION.unhappy ? "heat" : "alert"),
   );
+  if (c.count > 1) card.append(row(t("contract.layout"), t(st.tidy ? "contract.tidy" : "contract.scattered"), st.tidy ? "cold" : "heat"));
   if (st.down > 0) card.append(row(t("contract.down"), String(st.down), "alert"));
   if (st.penaltyPerHour > 0) card.append(row(t("contract.penalty"), `−${fmtEurRate(st.penaltyPerHour)}`, "alert"));
   card.append(row(t("contract.ends"), fmtClock(c.endsAt), "dim"));

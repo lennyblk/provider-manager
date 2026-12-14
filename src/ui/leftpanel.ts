@@ -31,7 +31,7 @@ function summary(state: GameState, room: Room): HTMLElement {
   return s;
 }
 
-function rackCard(state: GameState, room: Room, rack: Rack): HTMLElement[] {
+function rackCard(state: GameState, room: Room, rack: Rack, selected: number | null): HTMLElement[] {
   const kw = rackKw(rack);
   const hot = isThrottled(room, rack);
   const contractOf = (id: number | null) => (id === null ? undefined : state.contracts.find((c) => c.id === id));
@@ -58,7 +58,8 @@ function rackCard(state: GameState, room: Room, rack: Rack): HTMLElement[] {
   const lines: HTMLElement[] = [];
   for (const s of rack.servers) {
     const spec = SERVERS[s.kind];
-    const line = el("div", `uline ${s.kind}`);
+    const line = el("div", `uline ${s.kind}${s.id === selected ? " picked" : ""}`);
+    line.dataset.pick = String(s.id);
     const label = spec.u > 1 ? `U${u + 1}–${u + spec.u}` : `U${u + 1}`;
     u += spec.u;
     line.append(el("span", "dim ulabel", label), el("span", "uname", t(itemKeys(s.kind).name)));
@@ -107,10 +108,14 @@ export function mountLeftPanel(
   getState: () => GameState,
   getSelected: () => number | null,
   onRemoveServer: (rackId: number, serverId: number) => void,
+  getServer: () => number | null,
+  onPick: (serverId: number) => void,
 ): { update(): void } {
   // mousedown, not click: the panel is rebuilt several times a second and a
   // click whose press and release land on two different builds is lost.
   root.addEventListener("mousedown", (e) => {
+    const picked = (e.target as HTMLElement).closest<HTMLElement>("[data-pick]");
+    if (picked && !(e.target as HTMLElement).closest("button") && e.button === 0) return onPick(Number(picked.dataset.pick));
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button.remove");
     if (!b || !isRemovePress(e)) return;
     onRemoveServer(Number(b.dataset.rack), Number(b.dataset.server));
@@ -125,7 +130,7 @@ export function mountLeftPanel(
       const sel = section(t("panel.selected"));
       const target = resolveSelection(room, getSelected());
       if (!target) sel.append(el("p", "dim", t("panel.none")));
-      else sel.append(...(target.kind === "rack" ? rackCard(state, room, target.rack) : climCard(target.clim)));
+      else sel.append(...(target.kind === "rack" ? rackCard(state, room, target.rack, getServer()) : climCard(target.clim)));
       next.append(sel);
       if (next.innerHTML === last) return;
       last = next.innerHTML;

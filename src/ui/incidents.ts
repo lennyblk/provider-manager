@@ -1,5 +1,5 @@
 import { FAULTS } from "../data/faults";
-import { fmtClock, fmtEur, fmtPct, t } from "../i18n";
+import { fmtClock, fmtPct, t } from "../i18n";
 import type { Clim, GameState, Rack, Server } from "../sim/state";
 import { el, row } from "./dom";
 
@@ -13,7 +13,7 @@ export function listIncidents(state: GameState): Incident[] {
   for (const room of state.site.rooms) {
     for (const rack of room.racks) {
       for (const server of rack.servers) {
-        if (!server.fault) continue;
+        if (server.fault?.kind !== "freeze" && server.fault?.kind !== "part") continue; // own reboots and moves are no news
         const client = state.contracts.find((c) => c.id === server.contractId)?.client ?? null;
         out.push({ type: "server", rack, server, client, since: server.fault.since });
       }
@@ -24,49 +24,31 @@ export function listIncidents(state: GameState): Incident[] {
 }
 
 const minutes = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`);
+const VARIANTS = 3;
 
+// What the client (or the room's sensor) writes. It names the contract and what
+// they notice, never the machine: finding it is the player's job.
 function card(state: GameState, i: Incident): HTMLElement {
   const fault = i.type === "server" ? i.server.fault! : i.clim.fault!;
   const box = el("div", "ccard late");
   const head = el("div", "chead");
   if (i.type === "server") {
-    head.append(el("span", "alert", t(`fault.${fault.kind}`)), el("span", i.server.kind, `${t(`short.${i.server.kind}`)} · ${t("log.rackShort", { n: i.rack.no })}`));
-  } else head.append(el("span", "alert", t("fault.clim")));
-  box.append(head);
-  if (i.type === "server" && i.client) {
-    box.append(el("div", "dim", i.client));
+    const contract = state.contracts.find((c) => c.id === i.server.contractId);
+    head.append(el("span", "hi", i.client ?? ""), el("span", "cno", contract ? `#${contract.no}` : ""));
+    const v = (fault.since % VARIANTS) as 0 | 1 | 2;
+    box.append(head, el("p", "msg", t(`msg.${fault.kind as "freeze" | "part"}.${v}`)));
     const left = fault.since + FAULTS.toleranceMinutes - state.minute;
     box.append(row(t("fault.penalty"), left > 0 ? `${t("fault.in")} ${minutes(left)}` : t("fault.running"), left > 0 ? "heat" : "alert"));
+  } else {
+    head.append(el("span", "hi", t("msg.sensor")));
+    box.append(head, el("p", "msg", t("msg.clim")));
   }
-  if (fault.until !== null) {
-    box.append(row(t("fault.repairing"), fmtClock(fault.until), "cold"));
-    return box;
-  }
-  const actions = el("div", "cactions");
-  let label: string;
-  if (i.type === "clim") label = `${t("fault.repair")} · ${fmtEur(FAULTS.climPrice)} · ${minutes(FAULTS.climRepairMinutes)}`;
-  else if (fault.kind === "part") label = `${t("fault.replace")} · ${fmtEur(FAULTS.partPrice[i.server.kind])} · ${minutes(FAULTS.replaceMinutes)}`;
-  else label = `${t("fault.reboot")} · ${minutes(FAULTS.rebootMinutes)}`;
-  const b = el("button", "sign", label);
-  b.type = "button";
-  b.dataset.fix = i.type === "clim" ? `clim:${i.clim.id}` : `server:${i.rack.id}:${i.server.id}`;
-  actions.append(b);
-  box.append(actions);
+  if (fault.until !== null) box.append(row(t("fault.repairing"), fmtClock(fault.until), "cold"));
   return box;
 }
 
-// The list of what is broken, and the panel saying why reputation moves.
-export function mountIncidents(
-  root: HTMLElement,
-  getState: () => GameState,
-  onFix: (what: string) => void,
-): { update(): void } {
-  // mousedown, not click: the list is rebuilt often (see the left panel).
-  root.addEventListener("mousedown", (e) => {
-    if (e.button !== 0 || e.detail > 1) return;
-    const fix = (e.target as HTMLElement).closest<HTMLButtonElement>("button")?.dataset.fix;
-    if (fix) onFix(fix);
-  });
+// The messages about what is broken.
+export function mountIncidents(root: HTMLElement, getState: () => GameState): { update(): void } {
   let last = "";
   return {
     update() {
@@ -74,7 +56,7 @@ export function mountIncidents(
       const list = listIncidents(state);
       const next = el("div");
       if (list.length > 0) {
-        const s = el("section");
+        const s = el("section", "messages");
         s.append(el("h2", "alert", `${t("panel.incidents")} (${list.length})`), ...list.map((i) => card(state, i)));
         next.append(s);
       }

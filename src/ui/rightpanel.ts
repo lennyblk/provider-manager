@@ -25,13 +25,12 @@ export function mountRightPanel(
   getState: () => GameState,
   onSign: (id: number) => void,
   onRefuse: (id: number) => void,
-  onFix: (what: string) => void,
 ): { update(): void } {
   const broken = el("div");
   const business = el("div");
   const rep = el("div");
   root.append(broken, rep, business);
-  const incidents = mountIncidents(broken, getState, onFix);
+  const incidents = mountIncidents(broken, getState);
   const contracts = mountContracts(business, getState, onSign, onRefuse);
   const s = el("section");
   s.append(el("h2", "dim", t("panel.log")));

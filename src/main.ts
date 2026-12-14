@@ -1,19 +1,24 @@
 import "./style.css";
-import { pickLang, setLang, type Lang } from "./i18n";
+import { pickLang, setLang, t, type Lang } from "./i18n";
 import { advanceClock } from "./loop";
 import { clampCamera, DOT, pan, startCamera, toScreen, toWorld, wheelFactor, zoomAt, type Camera } from "./render/camera";
-import { drawEquipment, drawGhost } from "./render/equipment";
+import { drawEquipment, drawGhost, serverAt, type Clients } from "./render/equipment";
 import { PALETTE } from "./render/palette";
 import { buildLinks, drawLinks, Requests } from "./render/links";
 import { drawFixtureGhost, drawFixtures, drawRoom, drawZone } from "./render/room";
 import { buyGridUpgrade, checkMove, checkMoveGroup, movableAt, movableRect, movablesIn, moveGroup, moveItem, objectAt, removeServer, type Movable } from "./sim/actions";
-import { usedKw } from "./sim/power";
+import { rackU, usedKw } from "./sim/power";
+import { RACK, SERVERS } from "./data/equipment";
 import { ensureOffer, refuseOffer, signOffer } from "./sim/contracts";
 import { gameOver } from "./sim/outcome";
-import { repairClim, repairServer } from "./sim/faults";
+import { moveServer, repairClim, repairServer } from "./sim/faults";
+import { rackRect } from "./sim/geometry";
+import { isTidy } from "./sim/contracts";
+import { actionsFor, type Action, type ActionSet } from "./ui/actions";
+import { showFirstHelp } from "./ui/firsthelp";
 import { deserialize, serialize } from "./sim/save";
 import { pushLog } from "./sim/log";
-import { createGameState, type GameState } from "./sim/state";
+import { createGameState, type Clim, type GameState, type Rack, type Server } from "./sim/state";
 import { step } from "./sim/step";
 import { placedItem } from "./ui/catalog";
 import { mountLeftPanel } from "./ui/leftpanel";
@@ -40,6 +45,11 @@ let room = state.site.rooms[0]!;
 let speed = 1;
 let tool: Tool = { kind: "select" };
 let selectedId: number | null = null;
+let selectedServer: number | null = null; // within the selected rack
+let carrying = false; // the next click on a rack moves the selected server there
+// When each contract last became tidy, for the flash (-Infinity: it already was).
+let tidySince = new Map<number, number>();
+const TIDY_FLASH_MS = 1200;
 let hover: { x: number; y: number; sx: number; sy: number } | null = null;
 let acc = 0;
 // An item being dragged with the move tool, and where the pointer grabbed it.
@@ -156,14 +166,44 @@ function zoomView(sx: number, sy: number, factor: number): void {
   userMoved = true;
 }
 
-// Starts a repair from the incident list: "server:rackId:serverId" or "clim:id".
-function fix(what: string): void {
-  const [type, a, b] = what.split(":");
-  const rack = room.racks.find((r) => r.id === Number(a));
-  const clim = room.clims.find((c) => c.id === Number(a));
-  const refused = type === "clim" ? clim && repairClim(state, clim) : rack && repairServer(state, rack, Number(b));
+function selection(): { rack: Rack | null; server: Server | null; clim: Clim | null } {
+  const rack = room.racks.find((r) => r.id === selectedId) ?? null;
+  const server = rack?.servers.find((s) => s.id === selectedServer) ?? null;
+  if (!server) {
+    selectedServer = null;
+    carrying = false;
+  }
+  return { rack, server, clim: room.clims.find((c) => c.id === selectedId) ?? null };
+}
+
+function actionSet(): ActionSet | null {
+  const { rack, server, clim } = selection();
+  const list = actionsFor(server, clim, carrying);
+  if (list.length === 0) return null;
+  const contract = server && state.contracts.find((c) => c.id === server.contractId);
+  const title = server
+    ? `${t(`short.${server.kind}`)} · ${t("log.rackShort", { n: rack!.no })}${contract ? ` · #${contract.no}` : ""}`
+    : t("item.clim.name");
+  return { title, list };
+}
+
+function act(id: Action["id"]): void {
+  const { rack, server, clim } = selection();
+  let refused = null;
+  if (id === "repair") refused = clim && repairClim(state, clim);
+  else if (rack && server) {
+    if (id === "reboot" || id === "replace") refused = repairServer(state, rack, server.id);
+    else if (id === "move") carrying = true;
+    else if (id === "cancel") carrying = false;
+    else if (id === "remove") removeServer(state, rack, server.id);
+  }
   if (refused) pushLog(state, refused);
   refresh();
+}
+
+function pickServer(id: number | null): void {
+  selectedServer = id;
+  carrying = false;
 }
 
 // A fresh breakdown drops fast forward back to normal speed, so it can be handled.
@@ -179,7 +219,7 @@ function watchFaults(): void {
 
 function refresh(): void {
   topbar.update(speed);
-  toolbar.update(tool);
+  toolbar.update(tool, actionSet());
   left.update();
   right.update();
 }
@@ -209,13 +249,17 @@ function mountUi(): void {
       if (rack) removeServer(state, rack, serverId);
       refresh();
     },
+    () => selectedServer,
+    (id) => {
+      pickServer(id);
+      refresh();
+    },
   );
   right = mountRightPanel(
     document.getElementById("right")!,
     () => state,
     (id) => { signOffer(state, id); refresh(); },
     (id) => { refuseOffer(state, id); refresh(); },
-    fix,
   );
   toolbar = mountToolbar(
     document.getElementById("bottom")!,
@@ -230,6 +274,7 @@ function mountUi(): void {
       if (!r.ok) pushLog(state, r.reason);
       refresh();
     },
+    act,
   );
   zoomBar = mountZoom(
     document.getElementById("view")!,
@@ -318,6 +363,11 @@ function mayLeave(action: "new" | "load"): boolean {
 // Puts another game on screen in place of the current one.
 function play(next: GameState): void {
   state = next;
+  selectedServer = null;
+  carrying = false;
+  tidySince = new Map(next.contracts.map((c) => [c.id, -Infinity]));
+  help?.close();
+  help = null;
   broken = 0;
   tour = null;
   room = state.site.rooms[0]!;
@@ -434,9 +484,23 @@ canvas.addEventListener("mousedown", (e) => {
     else zone = { x, y };
     return;
   }
+  if (tool.kind === "select" && carrying) {
+    // second half of a move: the rack clicked takes the server
+    const to = objectAt(room, x, y);
+    const { rack, server } = selection();
+    if (to?.kind === "rack" && rack && server) {
+      const refused = moveServer(state, rack, server.id, to.rack);
+      if (refused) pushLog(state, refused);
+      else selectedId = to.rack.id;
+    }
+    carrying = false;
+    refresh();
+    return;
+  }
   const out = applyTool(state, room, tool, x, y);
   if (out.type === "select") {
     selectedId = out.target ? (out.target.kind === "rack" ? out.target.rack.id : out.target.clim.id) : null;
+    pickServer(out.target?.kind === "rack" ? serverAt(cam, out.target.rack, e.offsetY) : null);
   } else if (out.type === "demolished" && selectedId !== null && !room.racks.some((r) => r.id === selectedId) && !room.clims.some((c) => c.id === selectedId)) {
     selectedId = null;
   }
@@ -492,6 +556,7 @@ window.addEventListener("keydown", (e) => {
   const next = shortcut[e.code];
   if (next && !e.metaKey && !e.ctrlKey && !e.altKey) {
     tool = next;
+    carrying = false;
     moving = null;
     picked = [];
     zone = null;
@@ -509,6 +574,39 @@ if (import.meta.env.DEV) Object.defineProperty(window, "state", { get: () => sta
 
 let last = performance.now();
 let uiTimer = 0;
+// What the floor shows about each contract.
+function clientMarks(now: number): Clients {
+  return new Map(state.contracts.map((c) => {
+    const grouped = c.count > 1 ? isTidy(state, c) : undefined;
+    if (!grouped) tidySince.delete(c.id);
+    else if (!tidySince.has(c.id)) tidySince.set(c.id, now);
+    const flash = grouped ? Math.max(0, 1 - (now - tidySince.get(c.id)!) / TIDY_FLASH_MS) : 0;
+    return [c.id, { client: c.client, no: c.no, grouped, flash }];
+  }));
+}
+
+// The first breakdown of a game is explained once, with the game paused.
+let help: ReturnType<typeof showFirstHelp> | null = null;
+function firstHelp(): void {
+  if (!help) {
+    if (state.faultSeen || tour || menuOpen || !listIncidents(state).some((i) => i.type === "server")) return;
+    state.faultSeen = true;
+    const resume = speed || 1;
+    speed = 0;
+    help = showFirstHelp(() => {
+      help = null;
+      speed = resume;
+      refresh();
+    });
+    refresh();
+  }
+  const message = document.querySelector("#right .messages");
+  if (message) {
+    const r = message.getBoundingClientRect();
+    help.place({ x: r.x, y: r.y, w: r.width, h: r.height });
+  }
+}
+
 function frame(now: number): void {
   const dt = (now - last) / 1000;
   last = now;
@@ -523,6 +621,7 @@ function frame(now: number): void {
     renderMenu();
   }
   watchFaults();
+  firstHelp();
 
   ctx.fillStyle = PALETTE.bg;
   ctx.fillRect(0, 0, viewW, viewH);
@@ -544,7 +643,12 @@ function frame(now: number): void {
   drawLinks(ctx, cam, links);
   requests.draw(ctx, cam, room);
   drawFixtures(ctx, room, cam, state.site.capKw, usedKw(state.site), Math.max(0, 1 - (now - flashAt) / FLASH_MS));
-  drawEquipment(ctx, room, cam, selectedId, hoverId, new Map(state.contracts.map((c) => [c.id, { client: c.client, no: c.no }])));
+  drawEquipment(ctx, room, cam, selectedId, hoverId, clientMarks(now), selectedServer);
+  if (carrying && hover) {
+    const to = objectAt(room, hover.x, hover.y);
+    const { server } = selection();
+    if (to?.kind === "rack" && server) drawFixtureGhost(ctx, cam, rackRect(to.rack), rackU(to.rack) + SERVERS[server.kind].u <= RACK.u && to.rack.id !== selectedId);
+  }
   if (moving && hover) {
     const from = movableRect(room, moving.item);
     if (from) {

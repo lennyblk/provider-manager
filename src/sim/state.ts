@@ -5,9 +5,10 @@ import type { Rect } from "./geometry";
 // Why an action was refused, in the order the checks run.
 export type Refusal = "outside" | "occupied" | "cash" | "power" | "no-rack" | "rack-full";
 
-// A breakdown. until: when the repair ends, null while nobody has started it.
+// Why a server is off. freeze and part are breakdowns; reboot and move are the
+// player's own doing. until: when it serves again, null while nobody has acted.
 export interface Fault {
-  kind: "freeze" | "part";
+  kind: "freeze" | "part" | "reboot" | "move";
   since: number;
   until: number | null;
 }
@@ -107,6 +108,7 @@ export interface GameState {
   contracts: Contract[];
   repEvents: RepEvent[];
   nextContractNo: number;
+  faultSeen?: boolean; // the first-breakdown help has been shown
   rng: number; // seed of the game's random numbers
   lastHour: { revenue: number; penalties: number }; // running € per hour, for display
 }

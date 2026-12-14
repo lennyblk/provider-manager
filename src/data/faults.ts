@@ -11,6 +11,8 @@ export const FAULTS = {
   climRepairMinutes: 90,
   partPrice: { web: 200, storage: 300, gpu: 900 } as Record<ServerKind, number>,
   climPrice: 600,
+  moveMinutes: 30, // a server moved to another rack is off this long
+  tidyRepairFactor: 0.5, // repairs on a gathered contract go this much faster
   toleranceMinutes: 120, // a client puts up with an outage this long before penalties
 } as const;
 

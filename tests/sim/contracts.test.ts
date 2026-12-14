@@ -93,7 +93,7 @@ test("a served contract earns its rate and raises reputation", () => {
   signOffer(s, offer(s, { count: 2, perHour: 30 }).id);
   const cash = s.cash, rep = s.reputation;
   run(s, 60);
-  expect(s.cash - cash).toBeCloseTo(30, 4);
+  expect(s.cash - cash).toBeCloseTo(30 * (1 + CONTRACTS.tidyBonus), 4); // both in one rack
   expect(s.reputation).toBeGreaterThan(rep);
   expect(contractStatus(s, s.contracts[0]!)).toMatchObject({ assigned: 2, hot: 0 });
 });

@@ -66,7 +66,23 @@ function pair(
   }
 }
 
-function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Camera, state: "none" | "hover" | "selected", clients: Map<number, { client: string; no: number }>): void {
+// The well of a rack's servers, in screen pixels.
+function slotArea(cam: Camera, rack: Rack): { sx: number; sy: number; sw: number; sh: number } {
+  const [x, y, w, h] = box(cam, rackRect(rack), 0.25);
+  const fs = fontPx(cam);
+  const pad = Math.max(2, DOT * cam.zoom * 0.35);
+  const margin = fs >= 8 ? fs + pad : pad * 0.5; // header and footer
+  return { sx: x + pad, sy: y + margin, sw: w - 2 * pad, sh: h - 2 * margin };
+}
+
+// The server drawn under a screen height in a rack, if any.
+export function serverAt(cam: Camera, rack: Rack, screenY: number): number | null {
+  const { sy, sh } = slotArea(cam, rack);
+  const up = 1 - (screenY - sy - 2) / (sh - 4); // bands stack from the bottom
+  return serverBands(rack).find((b) => up >= b.from && up < b.to)?.serverId ?? null;
+}
+
+function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Camera, state: "none" | "hover" | "selected", clients: Clients, picked: number | null): void {
   const ds = DOT * cam.zoom;
   const [x, y, w, h] = box(cam, rackRect(rack), 0.25);
   const hot = isThrottled(room, rack);
@@ -80,9 +96,18 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
   ctx.strokeStyle = state === "selected" ? P.hi : hot ? P.alert : state === "hover" ? P.txt : P.line2;
   ctx.lineWidth = state === "selected" ? 2 : 1;
   ctx.stroke();
+  const sold = rack.servers.flatMap((s) => (s.contractId === null ? [] : [clients.get(s.contractId)]));
+  if (sold.length > 0 && sold.every((c) => c?.grouped) && state !== "selected" && !hot) {
+    ctx.save();
+    ctx.shadowColor = P.cold;
+    ctx.shadowBlur = 14 * cam.zoom;
+    ctx.strokeStyle = P.cold;
+    ctx.lineWidth = 2;
+    roundRect(ctx, x, y, w, h, 6 * cam.zoom);
+    ctx.stroke();
+    ctx.restore();
+  }
 
-  const head = text ? fs + pad : pad * 0.5;
-  const foot = text ? fs + pad : pad * 0.5;
   if (text) {
     setFont(ctx, fs);
     const temp = rackTemp(room, rack);
@@ -95,7 +120,7 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
   }
 
   // the slots: an empty well with each server as a coloured band, bottom up
-  const sx = x + pad, sy = y + head, sw = w - 2 * pad, sh = h - head - foot;
+  const { sx, sy, sw, sh } = slotArea(cam, rack);
   roundRect(ctx, sx, sy, sw, sh, 3 * cam.zoom);
   ctx.fillStyle = P.bg;
   ctx.fill();
@@ -113,15 +138,11 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
     const client = contract?.client;
     const color = SERVER_COLOR[b.kind];
     const fault = rack.servers.find((s) => s.id === b.serverId)?.fault;
-    if (fault) {
-      // broken: the band blinks red whatever its kind, amber while being repaired
-      ctx.globalAlpha = fault.until !== null || blink ? 1 : 0.35;
-      ctx.fillStyle = fault.until === null ? P.alert : P.heat;
-      ctx.fillRect(sx + 2, top, sw - 4, bh);
-      ctx.globalAlpha = 1;
-    } else if (client !== undefined) {
+    if (client !== undefined) {
+      ctx.globalAlpha = fault && fault.until !== null ? 0.45 : 1; // off: rebooting or moving
       ctx.fillStyle = color;
       ctx.fillRect(sx + 2, top, sw - 4, bh);
+      ctx.globalAlpha = 1;
     } else {
       ctx.globalAlpha = 0.18;
       ctx.fillStyle = color;
@@ -135,7 +156,7 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
     // which stays readable far out so a contract can be spotted without zooming
     const bandFs = Math.min(Math.max(fs, 8), Math.floor(bh - 2));
     if (bandFs >= 6) {
-      ctx.fillStyle = client !== undefined || fault ? P.bg : color;
+      ctx.fillStyle = client !== undefined ? P.bg : color;
       setFont(ctx, bandFs);
       const room = sw - 4 - Math.max(2, pad * 0.6) * 2;
       const x0 = sx + 2 + Math.max(2, pad * 0.6);
@@ -144,6 +165,41 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
       const options = contract ? [`${kind} · ${client} ${tag}`, `${client} ${tag}`, tag] : text ? [kind] : [];
       const label = options.find((o) => ctx.measureText(o).width <= room);
       if (label) ctx.fillText(label, x0, top + bh / 2);
+    }
+    // tidiness, for contracts of several servers: a solid edge when gathered
+    // (flashing white when it has just become so), a broken amber frame when not
+    if (contract?.grouped !== undefined) {
+      if (contract.grouped) {
+        ctx.fillStyle = P.hi;
+        ctx.fillRect(sx + 2, top, Math.max(2, sw * 0.05), bh);
+        if (contract.flash > 0) {
+          ctx.globalAlpha = 0.7 * contract.flash;
+          ctx.fillRect(sx + 2, top, sw - 4, bh);
+          ctx.globalAlpha = 1;
+        }
+      } else {
+        ctx.strokeStyle = P.heat;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([3, 2]);
+        ctx.strokeRect(sx + 2.5, top + 0.5, sw - 5, Math.max(0, bh - 1));
+        ctx.setLineDash([]);
+      }
+    }
+    if (b.serverId === picked) {
+      ctx.strokeStyle = P.hi;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(sx + 1, top - 1, sw - 2, bh + 2);
+    }
+    // the fault light at the end of the server, as on real hardware
+    if (fault && (fault.until !== null || blink)) {
+      const r = Math.max(2.5, Math.min(bh * 0.32, 6));
+      ctx.beginPath();
+      ctx.arc(sx + sw - 2 - r - 1, top + bh / 2, r, 0, Math.PI * 2);
+      ctx.fillStyle = fault.until === null ? P.alert : P.heat;
+      ctx.fill();
+      ctx.strokeStyle = P.bg;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
     }
   }
 }
@@ -221,19 +277,22 @@ function drawRange(ctx: CanvasRenderingContext2D, cam: Camera, c: Rect): void {
 }
 
 // hoverId: equipment under the pointer, outlined and with its clim range shown like the selection's.
+// By contract id. grouped: undefined for single-server contracts.
+export type Clients = Map<number, { client: string; no: number; grouped?: boolean; flash: number }>;
+
 export function drawEquipment(
   ctx: CanvasRenderingContext2D,
   room: Room,
   cam: Camera,
   selectedId: number | null,
   hoverId: number | null = null,
-  clients: Map<number, { client: string; no: number }> = new Map(), // by contract id
+  clients: Clients = new Map(),
+  picked: number | null = null, // the selected server
 ): void {
   const stateOf = (id: number) => (id === selectedId ? "selected" : id === hoverId ? "hover" : "none");
-  for (const r of room.racks) drawRack(ctx, room, r, cam, stateOf(r.id), clients);
+  for (const r of room.racks) drawRack(ctx, room, r, cam, stateOf(r.id), clients, picked);
   for (const c of room.clims) drawClim(ctx, c, cam, stateOf(c.id));
-  // breakdowns get a mark that stays readable however far out the player is
-  for (const r of room.racks) if (r.servers.some((s) => s.fault)) alarm(ctx, cam, rackRect(r), r.servers.every((s) => !s.fault || s.fault.until !== null));
+  // a broken clim has no client to report it: it gets a mark visible from far out
   for (const c of room.clims) if (c.fault) alarm(ctx, cam, climRect(c), c.fault.until !== null);
   for (const c of room.clims) {
     if (c.id === selectedId || c.id === hoverId) drawRange(ctx, cam, climRect(c));

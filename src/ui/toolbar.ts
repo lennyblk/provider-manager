@@ -1,5 +1,6 @@
 import { fmtEur, fmtKw, t } from "../i18n";
 import type { GameState } from "../sim/state";
+import type { Action, ActionSet } from "./actions";
 import { CATALOG, CATEGORIES, itemKeys, type CatalogItem } from "./catalog";
 import { el } from "./dom";
 import { ICONS } from "./icons";
@@ -15,7 +16,8 @@ export function mountToolbar(
   getState: () => GameState,
   onTool: (tool: Tool) => void,
   onGrid: () => void,
-): { update(tool: Tool): void } {
+  onAction: (id: Action["id"]) => void,
+): { update(tool: Tool, actions: ActionSet | null): void } {
   const toolButtons: { tool: Tool; b: HTMLButtonElement }[] = [];
   const itemButtons: { item: CatalogItem; b: HTMLButtonElement }[] = [];
 
@@ -35,6 +37,10 @@ export function mountToolbar(
     toolButtons.push({ tool, b });
   }
   root.append(tools);
+  const context = el("div", "group context");
+  context.hidden = true;
+  root.append(context);
+  let shown = "";
 
   for (const cat of CATEGORIES) {
     const group = el("div", "group");
@@ -66,7 +72,22 @@ export function mountToolbar(
   }
 
   return {
-    update(tool: Tool) {
+    update(tool: Tool, actions: ActionSet | null) {
+      const key = actions ? JSON.stringify(actions) : "";
+      if (key !== shown) {
+        shown = key;
+        context.hidden = !actions;
+        const list = el("div", "actions");
+        for (const a of actions?.list ?? []) {
+          const b = el("button", `act ${a.id}`, a.label);
+          b.type = "button";
+          b.disabled = !!a.disabled;
+          b.dataset.action = a.id;
+          b.addEventListener("click", () => onAction(a.id));
+          list.append(b);
+        }
+        context.replaceChildren(el("div", "dim title", actions?.title ?? ""), list);
+      }
       const cash = getState().cash;
       for (const { tool: v, b } of toolButtons) b.classList.toggle("on", sameTool(v, tool));
       for (const { item, b } of itemButtons) {
