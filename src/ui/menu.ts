@@ -6,10 +6,12 @@ export interface MenuView {
   canResume: boolean;
   canSave: boolean;
   continueAt: number | null; // game minute of the save kept in the browser, at launch
-  savedAt: number | null; // game minute last kept
+  files: boolean; // the browser can rewrite a file by itself
+  file: string | null;
+  fileAt: number | null; // game minute last written to a file
   minute: number;
   error: "load" | "save" | null;
-  confirming: boolean; // "new game" now means "abandon and go on"
+  confirming: "new" | "load" | null; // that button now means "abandon and go on"
 }
 
 export interface MenuActions {
@@ -17,6 +19,7 @@ export interface MenuActions {
   tutorial(): void;
   continueGame(): void;
   newGame(): void;
+  load(): void;
   save(): void;
   lang(l: Lang): void;
 }
@@ -44,14 +47,18 @@ export function showMenu(view: MenuView | null, on: MenuActions): void {
   };
   if (view.canResume) button(t("menu.resume"), on.resume);
   if (view.continueAt !== null) button(`${t("menu.continue")} · ${fmtClock(view.continueAt)}`, on.continueGame);
-  button(t(view.confirming ? "menu.confirm" : "menu.new"), on.newGame);
+  button(t(view.confirming === "new" ? "menu.confirm" : "menu.new"), on.newGame);
+  button(t(view.confirming === "load" ? "menu.confirm" : "menu.load"), on.load);
   if (view.canSave) button(t("menu.save"), on.save);
   if (view.canResume) button(t("menu.tutorial"), on.tutorial);
 
   if (view.confirming) box.append(el("p", "heat", t("menu.discard")));
 
   box.append(el("p", "dim", t("menu.auto")));
-  if (view.savedAt !== null) box.append(el("p", "dim", `${t("menu.savedAt")} ${fmtClock(view.savedAt)}`));
+  if (view.fileAt !== null) {
+    box.append(el("p", "dim", `${view.file ?? t("menu.copy")} · ${t("menu.savedAt")} ${fmtClock(view.fileAt)}`));
+  }
+  if (!view.files) box.append(el("p", "dim", t("menu.download")));
   if (view.error) box.append(el("p", "alert", t(`menu.error.${view.error}`)));
 
   const langs = el("div", "langs");
