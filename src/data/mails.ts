@@ -3,7 +3,7 @@
 export const MAILS = {
   falsePerHour: 1 / 200, // per contract
   slowPerHour: 1 / 8, // per contract with a throttled server
-  deadlineMinutes: 180,
+  deadlineMinutes: 60,
   creditHours: 2, // a gesture costs this many hours of the contract
   ack: { real: 4, false: -3 },
   credit: { real: 10, false: 3 },
