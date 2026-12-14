@@ -8,7 +8,7 @@ import { buildLinks, drawLinks, Requests } from "./render/links";
 import { drawFixtureGhost, drawFixtures, drawRoom, drawZone } from "./render/room";
 import { buyGridUpgrade, checkMove, checkMoveGroup, movableAt, movableRect, movablesIn, moveGroup, moveItem, objectAt, removeServer, type Movable } from "./sim/actions";
 import { usedKw } from "./sim/power";
-import { refuseOffer, signOffer } from "./sim/contracts";
+import { ensureOffer, refuseOffer, signOffer } from "./sim/contracts";
 import { gameOver } from "./sim/outcome";
 import { deserialize, serialize } from "./sim/save";
 import { pushLog } from "./sim/log";
@@ -507,6 +507,8 @@ function frame(now: number): void {
     const next = tickTour(tour, state);
     if (next !== tour) showStep(next);
   }
+  // the signing step never leaves the player waiting for an offer
+  if (tour && !tour.already && STEPS[tour.step] === "sign") ensureOffer(state);
   if (tour && !menuOpen) aim(targetOf(STEPS[tour.step]!, state, tool));
   drawRoom(ctx, room, cam);
   const under = hover ? objectAt(room, hover.x, hover.y) : null;

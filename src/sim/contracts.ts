@@ -37,6 +37,18 @@ export function makeOffer(state: GameState): Offer {
   };
 }
 
+function addOffer(state: GameState, o: Offer): void {
+  state.offers.push(o);
+  pushLog(state, "offer-new", o.id, o.client);
+}
+
+// Makes sure an offer is waiting, for the tutorial: a small web one.
+export function ensureOffer(state: GameState): void {
+  if (state.offers.length > 0) return;
+  const count = 2;
+  addOffer(state, { ...makeOffer(state), kind: "web", count, perHour: count * CONTRACTS.perServerHour.web });
+}
+
 function allServers(state: GameState): { server: Server; rack: Rack }[] {
   const out: { server: Server; rack: Rack }[] = [];
   for (const room of state.site.rooms) for (const rack of room.racks) for (const server of rack.servers) out.push({ server, rack });
@@ -132,9 +144,7 @@ export function stepContracts(state: GameState): void {
   state.offers = state.offers.filter((o) => o.expiresAt > state.minute);
   const chance = (0.5 + state.reputation / 100) / CONTRACTS.offerEveryMinutes;
   if (state.offers.length < CONTRACTS.maxOffers && random(state) < chance) {
-    const o = makeOffer(state);
-    state.offers.push(o);
-    pushLog(state, "offer-new", o.id, o.client);
+    addOffer(state, makeOffer(state));
   }
 
   assign(state);

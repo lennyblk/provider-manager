@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { CONTRACTS } from "../../src/data/contracts";
 import { addServer, placeRack } from "../../src/sim/actions";
 import {
+  ensureOffer,
   contractStatus,
   makeOffer,
   netPerHour,
@@ -164,4 +165,13 @@ test("signed contracts are numbered 1, 2, 3 for the player", () => {
   signOffer(s, offer(s).id);
   signOffer(s, offer(s).id);
   expect(s.contracts.map((c) => c.no)).toEqual([1, 2]);
+});
+
+test("an offer can be called in at once, small and cheap, only when none is waiting", () => {
+  const s = createGameState();
+  ensureOffer(s);
+  ensureOffer(s);
+  expect(s.offers).toHaveLength(1);
+  expect(s.offers[0]).toMatchObject({ kind: "web", count: 2, perHour: 30, expiresAt: s.minute + CONTRACTS.replyMinutes });
+  expect(s.log.at(-1)).toMatchObject({ code: "offer-new", name: s.offers[0]!.client });
 });
