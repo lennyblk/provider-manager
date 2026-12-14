@@ -8,7 +8,8 @@ export const CONFIG = {
   startCapKw: 48,
   startCash: 30000,
   startReputation: 50,
-  kwhPrice: 0.18,
+  lostReputation: 10, // at or below this nobody signs any more: the game is lost
+  kwhPrice: 1.2,
   refundRatio: 0.5,
   logMax: 100,
   startMinute: 8 * 60,

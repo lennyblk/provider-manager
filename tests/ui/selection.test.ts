@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { CONFIG } from "../../src/data/config";
 import { addServer, demolishAt, placeClim, placeRack } from "../../src/sim/actions";
 import { createGameState } from "../../src/sim/state";
 import { resolveSelection, roomSummary } from "../../src/ui/selection";
@@ -33,5 +34,5 @@ test("the room summary counts equipment, power and cooling", () => {
   expect(sum.coolingCapKw).toBe(20);
   expect(sum.usedKw).toBeCloseTo(8.9);
   expect(sum.capKw).toBe(48);
-  expect(sum.elecPerHour).toBeCloseTo(8.9 * 0.18);
+  expect(sum.elecPerHour).toBeCloseTo(8.9 * CONFIG.kwhPrice);
 });

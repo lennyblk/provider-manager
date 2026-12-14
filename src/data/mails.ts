@@ -9,7 +9,7 @@ export const MAILS = {
   credit: { real: 10, false: 3 },
   deny: { real: -15, false: 5 },
   ignore: { real: -12, false: -6 },
-  repCaught: -2,
+  repCaught: -4,
   repFirm: 0.5,
-  repIgnored: -1,
+  repIgnored: -2,
 };

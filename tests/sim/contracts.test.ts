@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { CONFIG } from "../../src/data/config";
 import { CONTRACTS } from "../../src/data/contracts";
 import { UPGRADES } from "../../src/data/upgrades";
 import { SATISFACTION } from "../../src/data/faults";
@@ -58,7 +59,7 @@ test("the estimate tells power, missing servers, their cost, margin and payback"
   expect(e.kw).toBeCloseTo(3 * 0.35, 6);
   expect(e.missing).toBe(2);
   expect(e.buyCost).toBe(2 * 1200);
-  expect(e.marginPerHour).toBeCloseTo(45 - 3 * 0.35 * 0.18, 6);
+  expect(e.marginPerHour).toBeCloseTo(45 - 3 * 0.35 * CONFIG.kwhPrice, 6);
   expect(e.paybackHours).toBeCloseTo(2400 / e.marginPerHour, 6);
 });
 
@@ -151,7 +152,7 @@ test("net per hour is revenue minus electricity and penalties", () => {
   placeRack(s, room, 20, 20);
   addServer(s, room, 21, 21, "web");
   signOffer(s, offer(s, { count: 1, perHour: 15 }).id);
-  expect(netPerHour(s)).toBeCloseTo(15 - 0.35 * 0.18, 6);
+  expect(netPerHour(s)).toBeCloseTo(15 - 0.35 * CONFIG.kwhPrice, 6);
 });
 
 test("reputation stays between 0 and 100", () => {
@@ -174,6 +175,6 @@ test("an offer can be called in at once, small and cheap, only when none is wait
   ensureOffer(s);
   ensureOffer(s);
   expect(s.offers).toHaveLength(1);
-  expect(s.offers[0]).toMatchObject({ kind: "web", count: 2, perHour: 30, expiresAt: s.minute + CONTRACTS.replyMinutes });
+  expect(s.offers[0]).toMatchObject({ kind: "web", count: 2, perHour: 2 * CONTRACTS.perServerHour.web, expiresAt: s.minute + CONTRACTS.replyMinutes });
   expect(s.log.at(-1)).toMatchObject({ code: "offer-new", name: s.offers[0]!.client });
 });

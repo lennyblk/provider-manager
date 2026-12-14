@@ -18,7 +18,7 @@ export function logLine(e: LogEntry): { text: string; cls: string } {
   if (e.code === "server-freeze" || e.code === "server-part") return { text: `${rack()} · ${t(`log.${e.code}`)}`, cls: "alert" };
   if (e.code === "server-fixed") return { text: `${rack()} · ${t("log.server-fixed")}`, cls: "cold" };
   if (e.code === "clim-fault" || e.code === "clim-fixed") return { text: t(`log.${e.code}`), cls: e.code === "clim-fault" ? "alert" : "cold" };
-  if (e.code === "contract-down" || e.code === "contract-lost") return { text: `${e.name ?? ""} · ${t(`log.${e.code}`)}`, cls: "alert" };
+  if (e.code === "contract-down" || e.code === "contract-lost") return { text: `${e.name ?? ""} · ${t(`log.${e.code}`)}${e.code === "contract-lost" ? ` −${fmtEur(e.ref)}` : ""}`, cls: "alert" };
   if (e.code === "mail-good" || e.code === "mail-bad") return { text: `${e.name ?? ""} · ${t(`log.${e.code}`)}`, cls: e.code === "mail-good" ? "cold" : "alert" };
   if (e.code === "offer-gone") return { text: `${e.name ?? ""} · ${t("log.offer-gone")}`, cls: "heat" };
   if (e.code === "event-heatwave" || e.code === "event-powercut" || e.code === "event-ddos" || e.code === "event-spike" || e.code === "event-end")

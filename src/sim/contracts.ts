@@ -154,7 +154,9 @@ function close(state: GameState, c: Contract): void {
 
 // What the site makes per hour right now: contract revenue minus electricity and penalties.
 export function rentPerHour(state: GameState): number {
-  return state.minute >= CONFIG.startMinute + RENT.freeMinutes ? RENT.perHour : 0;
+  if (state.minute < CONFIG.startMinute + RENT.freeMinutes) return 0;
+  const racks = state.site.rooms.reduce((n, room) => n + room.racks.length, 0);
+  return RENT.perHour + racks * RENT.perRackHour;
 }
 
 // A spare for a traffic spike: a free server of the kind, installed and working.
@@ -218,19 +220,21 @@ export function stepContracts(state: GameState): void {
     const good = st.assigned === c.count && st.down === 0 && st.hot === 0 && !(spiking && !absorbed);
     const mood = good
       ? S.perGoodHour
-      : missing * S.perMissingServerHour + st.down * S.perDownServerHour + st.hot * S.perHotServerHour;
+      : (missing * S.perMissingHour + st.down * S.perDownHour + st.hot * S.perHotHour) / c.count;
     c.satisfaction = Math.max(0, Math.min(100, c.satisfaction + mood / 60));
-    changeRep(state, (st.hot * R.perHotServerHour) / 60, "hot", c.client);
-    changeRep(state, (missing * R.perMissingServerHour) / 60, "missing", c.client);
-    changeRep(state, (st.overdue * R.perMissingServerHour) / 60, "down", c.client);
+    const share = (servers: number, perHour: number) => (servers / c.count) * (perHour / 60);
+    changeRep(state, share(st.hot, R.perHotHour), "hot", c.client);
+    changeRep(state, share(missing, R.perMissingHour), "missing", c.client);
+    changeRep(state, share(st.overdue, R.perOverdueHour), "down", c.client);
     // an outage counts against the client's opinion at once, and is shown as such
-    if (st.down > 0 && st.overdue === 0) changeRep(state, (st.down * R.perHotServerHour) / 60, "down", c.client);
+    if (st.overdue === 0) changeRep(state, share(st.down, R.perDownHour), "down", c.client);
     if (good) changeRep(state, R.perHealthyContractHour / 60, "good", c.client);
 
     if (c.satisfaction < S.leaveBelow) {
       close(state, c);
+      state.cash -= c.perHour * CONTRACTS.breachHours;
       changeRep(state, S.repLeft, "lost", c.client);
-      pushLog(state, "contract-lost", c.id, c.client);
+      pushLog(state, "contract-lost", c.perHour * CONTRACTS.breachHours, c.client);
     } else if (state.minute >= c.endsAt) {
       close(state, c);
       const rep = c.satisfaction >= S.happy ? S.repHappy : c.satisfaction >= S.unhappy ? S.repOk : S.repUnhappy;

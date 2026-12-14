@@ -56,6 +56,7 @@ function gameSlots(): Record<string, string> {
     refund: fmtPct(CONFIG.refundRatio * 100),
     startKw: fmtKw(CONFIG.startCapKw),
     grace: `${CONTRACTS.graceMinutes / 60} h`,
+    lostRep: fmtPct(CONFIG.lostReputation),
     spareMin: String(UPGRADES.spareReplaceMinutes),
     upsMin: String(EVENTS.upsMinutes),
     techDelay: String(UPGRADES.tech.delayMinutes),

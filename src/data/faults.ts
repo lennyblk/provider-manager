@@ -11,24 +11,25 @@ export const FAULTS = {
   climRepairMinutes: 90,
   partPrice: { web: 200, storage: 300, gpu: 900 } as Record<ServerKind, number>,
   climPrice: 600,
+  fleetPerFactor: 40, // every this many servers sold, breakdowns come once more as often
   moveMinutes: 30, // a server moved to another rack is off this long
   tidyRepairFactor: 0.5, // repairs on a gathered contract go this much faster
-  toleranceMinutes: 120, // a client puts up with an outage this long before penalties
+  toleranceMinutes: 60, // a client puts up with an outage this long before penalties
 } as const;
 
 // How each client feels about its contract, 0 to 100.
 export const SATISFACTION = {
   start: 100,
-  perDownServerHour: -8,
-  perMissingServerHour: -8,
-  perHotServerHour: -2,
-  perGoodHour: 1,
+  perDownHour: -20, // with the whole contract down; a part of it counts in proportion
+  perMissingHour: -30,
+  perHotHour: -8,
+  perGoodHour: 0.5,
   leaveBelow: 20, // the client cancels
   happy: 80,
   unhappy: 50,
   // reputation when the contract ends
-  repHappy: 2,
-  repOk: 1,
-  repUnhappy: -3,
-  repLeft: -5,
+  repHappy: 1.5,
+  repOk: 0.5,
+  repUnhappy: -6,
+  repLeft: -8,
 } as const;

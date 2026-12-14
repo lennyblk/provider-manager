@@ -78,7 +78,7 @@ test("satisfaction falls while down, recovers after, and reputation says why", (
   expect(c.satisfaction).toBe(SATISFACTION.start);
   freeze(s);
   run(s, 240);
-  expect(c.satisfaction).toBeCloseTo(SATISFACTION.start + 4 * SATISFACTION.perDownServerHour, 6);
+  expect(c.satisfaction).toBeCloseTo(SATISFACTION.start + (4 * SATISFACTION.perDownHour) / 2, 6); // one server of two
   expect(s.repEvents.at(-1)).toMatchObject({ client: "veloce", cause: "down" });
   expect(s.repEvents.at(-1)!.delta).toBeLessThan(0);
   delete rackOf(s).servers[0]!.fault;

@@ -12,6 +12,9 @@ import type { Clim, GameState, Rack, Refusal } from "./state";
 // new player is left alone while setting up.
 export function stepFaults(state: GameState): void {
   const live = new Set(state.contracts.filter((c) => state.minute > c.signedAt + CONTRACTS.graceMinutes).map((c) => c.id));
+  // a big fleet breaks down more often, server for server
+  const sold = state.site.rooms.reduce((n, room) => n + room.racks.reduce((m, r) => m + r.servers.filter((x) => x.contractId !== null).length, 0), 0);
+  const fleet = 1 + sold / FAULTS.fleetPerFactor;
   for (const room of state.site.rooms) {
     for (const rack of room.racks) {
       for (const server of rack.servers) {
@@ -23,7 +26,7 @@ export function stepFaults(state: GameState): void {
           continue;
         }
         if (server.contractId === null || !live.has(server.contractId)) continue;
-        const factor = (rack.hot ? FAULTS.hotFactor : 1) / 60;
+        const factor = ((rack.hot ? FAULTS.hotFactor : 1) * fleet) / 60;
         const roll = random(state);
         if (roll >= (FAULTS.freezePerHour + FAULTS.partPerHour) * factor) continue;
         const kind = roll < FAULTS.freezePerHour * factor ? "freeze" : "part";
