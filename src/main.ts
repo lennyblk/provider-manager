@@ -13,7 +13,7 @@ import { ensureOffer, refuseOffer, signOffer } from "./sim/contracts";
 import { gameOver } from "./sim/outcome";
 import { moveServer, repairClim, repairServer } from "./sim/faults";
 import { replyMail } from "./sim/mails";
-import { buyMonitoring, buySpare, toggleTech } from "./sim/upgrades";
+import { buyAutoSupport, buyMonitoring, buySpare, buyWatchdog, fireTech, hireTech } from "./sim/upgrades";
 import { rackRect } from "./sim/geometry";
 import { isTidy } from "./sim/contracts";
 import { actionsFor, type Action, type ActionSet } from "./ui/actions";
@@ -179,12 +179,12 @@ function selection(): { rack: Rack | null; server: Server | null; clim: Clim | n
 
 function actionSet(): ActionSet | null {
   const { rack, server, clim } = selection();
-  const list = actionsFor(server, clim, carrying);
+  const list = actionsFor(state, rack, server, clim, carrying);
   if (list.length === 0) return null;
   const contract = server && state.contracts.find((c) => c.id === server.contractId);
   const title = server
     ? `${t(`short.${server.kind}`)} · ${t("log.rackShort", { n: rack!.no })}${contract ? ` · #${contract.no}` : ""}`
-    : t("item.clim.name");
+    : rack ? t("log.rack", { n: rack.no }) : t("item.clim.name");
   return { title, list };
 }
 
@@ -192,6 +192,7 @@ function act(id: Action["id"]): void {
   const { rack, server, clim } = selection();
   let refused = null;
   if (id === "repair") refused = clim && repairClim(state, clim);
+  else if (id === "watchdog") refused = rack && buyWatchdog(state, rack);
   else if (rack && server) {
     if (id === "reboot" || id === "replace") refused = repairServer(state, rack, server.id);
     else if (id === "move") carrying = true;
@@ -260,7 +261,9 @@ function mountUi(): void {
       let refused = null;
       if (what === "monitoring") refused = buyMonitoring(state);
       else if (what === "spare") refused = buySpare(state);
-      else toggleTech(state);
+      else if (what === "autoSupport") refused = buyAutoSupport(state);
+      else if (what === "hire") refused = hireTech(state);
+      else fireTech(state);
       if (refused) pushLog(state, refused);
       refresh();
     },

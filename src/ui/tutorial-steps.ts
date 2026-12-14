@@ -6,7 +6,7 @@ import { rackU } from "../sim/power";
 import type { GameState, Rack } from "../sim/state";
 import type { Tool } from "./tool";
 
-export const STEPS = ["goal", "rack", "server", "clim", "power", "sign", "serve", "tools", "end"] as const;
+export const STEPS = ["goal", "rack", "server", "clim", "power", "sign", "serve", "invest", "tools", "end"] as const;
 export type Step = (typeof STEPS)[number];
 
 const room = (s: GameState) => s.site.rooms[0]!;
@@ -91,6 +91,8 @@ export function targetOf(step: Step, state: GameState, tool: Tool): Target | nul
       const waiting = state.contracts.find((c) => contractStatus(state, c).assigned < c.count);
       return waiting ? server(waiting.kind) : null;
     }
+    case "invest":
+      return { dom: ["#left .invest"], accent: "cold" };
     case "tools":
       return { dom: ["#bottom .group.tools"], accent: "hi" };
     case "end":

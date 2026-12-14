@@ -6,7 +6,7 @@ import { pushLog } from "./log";
 import { stepMails } from "./mails";
 import { usedKw } from "./power";
 import type { GameState } from "./state";
-import { stepTech } from "./upgrades";
+import { stepUpgrades } from "./upgrades";
 
 // Advance the game by one minute.
 export function step(state: GameState): void {
@@ -23,7 +23,7 @@ export function step(state: GameState): void {
   }
   state.cash -= (usedKw(state.site) * CONFIG.kwhPrice) / 60;
   stepFaults(state);
-  stepTech(state);
+  stepUpgrades(state);
   stepContracts(state);
   stepMails(state);
 }

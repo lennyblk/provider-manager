@@ -25,7 +25,7 @@ export function deserialize(text: string): GameState | null {
     }
     // saves made before breakdowns have no satisfaction nor reputation history
     const contracts = s.contracts.map((c: object) => ({ satisfaction: 100, ...c }));
-    return { ...s, repEvents: s.repEvents ?? [], mails: s.mails ?? [], monitoring: s.monitoring ?? false, spares: s.spares ?? 0, tech: s.tech ?? false, techBusyUntil: s.techBusyUntil ?? 0, contracts, site: { ...s.site, rooms } };
+    return { ...s, repEvents: s.repEvents ?? [], mails: s.mails ?? [], monitoring: s.monitoring ?? false, spares: s.spares ?? 0, techs: s.techs ?? 0, techBusy: s.techBusy ?? [], autoSupport: s.autoSupport ?? false, contracts, site: { ...s.site, rooms } };
   } catch {
     return null;
   }

@@ -57,6 +57,7 @@ function gameSlots(): Record<string, string> {
     grace: `${CONTRACTS.graceMinutes / 60} h`,
     spareMin: String(UPGRADES.spareReplaceMinutes),
     techDelay: String(UPGRADES.tech.delayMinutes),
+    supportDelay: String(UPGRADES.autoSupport.delayMinutes),
     slaTolerance: String(UPGRADES.sla.toleranceMinutes),
   };
 }

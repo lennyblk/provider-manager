@@ -3,7 +3,7 @@ import type { ServerKind } from "../data/equipment";
 import type { Rect } from "./geometry";
 
 // Why an action was refused, in the order the checks run.
-export type Refusal = "outside" | "occupied" | "cash" | "power" | "no-rack" | "rack-full";
+export type Refusal = "outside" | "occupied" | "cash" | "power" | "no-rack" | "rack-full" | "locked";
 
 // Why a server is off. freeze and part are breakdowns; reboot and move are the
 // player's own doing. until: when it serves again, null while nobody has acted.
@@ -28,6 +28,7 @@ export interface Rack {
   y: number;
   servers: Server[];
   hot: boolean; // last known throttled state, to log only changes
+  watchdog?: boolean; // hung servers reboot by themselves
 }
 
 export interface Clim {
@@ -125,8 +126,9 @@ export interface GameState {
   mails: Mail[];
   monitoring: boolean;
   spares: number; // replacement parts on the shelf
-  tech: boolean; // a technician is hired
-  techBusyUntil: number;
+  techs: number; // technicians hired
+  techBusy: number[]; // for each, the minute they are free again
+  autoSupport: boolean;
   nextContractNo: number;
   faultSeen?: boolean; // the first-breakdown help has been shown
   rng: number; // seed of the game's random numbers
@@ -174,8 +176,9 @@ export function createGameState(seed = 1): GameState {
     mails: [],
     monitoring: false,
     spares: 0,
-    tech: false,
-    techBusyUntil: 0,
+    techs: 0,
+    techBusy: [],
+    autoSupport: false,
     nextContractNo: 1,
     rng: seed,
     lastHour: { revenue: 0, penalties: 0 },

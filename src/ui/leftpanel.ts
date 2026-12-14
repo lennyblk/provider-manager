@@ -4,6 +4,7 @@ import { UPGRADES } from "../data/upgrades";
 import { CLIM, RACK, SERVERS } from "../data/equipment";
 import { fmtEur, fmtEurRate, fmtKw, fmtTemp, t } from "../i18n";
 import { isThrottled, rackTemp } from "../sim/heat";
+import { soldServers, upkeepPerHour } from "../sim/upgrades";
 import { rackKw, rackU } from "../sim/power";
 import type { Clim, GameState, Rack, Room } from "../sim/state";
 import { itemKeys } from "./catalog";
@@ -16,26 +17,46 @@ function section(title: string): HTMLElement {
   return s;
 }
 
-export type Upgrade = "monitoring" | "spare" | "tech";
+export type Upgrade = "monitoring" | "spare" | "hire" | "fire" | "autoSupport";
 
 function investments(state: GameState): HTMLElement {
   const s = section(t("panel.invest"));
-  const item = (id: Upgrade, name: string, status: string, help: string, button: string | null) => {
-    const box = el("div", "upg");
+  s.classList.add("invest");
+  const sold = soldServers(state);
+  const button = (id: Upgrade, label: string) => {
+    const b = el("button", "buy", label);
+    b.type = "button";
+    b.dataset.buy = id;
+    return b;
+  };
+  // why it cannot be bought yet, or null
+  const lock = (unlock: number, needsMonitoring = false) =>
+    sold < unlock ? t("upg.locked", { n: unlock, have: sold }) : needsMonitoring && !state.monitoring ? t("upg.needsMonitoring") : null;
+  const item = (name: string, status: string, help: string, locked: string | null, cost: string | null, ...buttons: HTMLElement[]) => {
+    const box = el("div", locked ? "upg locked" : "upg");
     box.append(row(name, status, "cold"), el("p", "dim", help));
-    if (button !== null) {
-      const b = el("button", "buy", button);
-      b.type = "button";
-      b.dataset.buy = id;
-      box.append(b);
-    }
+    // the price shows while locked too, so it can be saved for
+    if (locked) box.append(el("div", "heat", locked), ...(cost ? [el("div", "dim", cost)] : []));
+    else box.append(...buttons);
     s.append(box);
   };
-  item("monitoring", t("upg.monitoring"), state.monitoring ? t("upg.on") : "", t("upg.monitoringHelp"),
-    state.monitoring ? null : `${t("upg.buy")} · ${fmtEur(UPGRADES.monitoringPrice)}`);
-  item("spare", t("upg.spares"), String(state.spares), t("upg.sparesHelp"), `+1 · ${fmtEur(UPGRADES.sparePrice)}`);
-  item("tech", t("upg.tech"), state.tech ? t("upg.on") : "", t("upg.techHelp"),
-    state.tech ? t("upg.fire") : `${t("upg.hire")} · ${fmtEurRate(UPGRADES.tech.perHour)}`);
+  const upkeep = upkeepPerHour(state);
+  if (upkeep > 0) s.append(row(t("upg.upkeep"), fmtEurRate(upkeep), "heat"));
+  const u = UPGRADES;
+  const price = (p: { price: number; perHour: number }) => `${fmtEur(p.price)} + ${fmtEurRate(p.perHour)}`;
+
+  item(t("upg.monitoring"), state.monitoring ? t("upg.on") : "", t("upg.monitoringHelp"),
+    state.monitoring ? null : lock(u.monitoring.unlock), price(u.monitoring),
+    ...(state.monitoring ? [] : [button("monitoring", price(u.monitoring))]));
+  const dogs = state.site.rooms.reduce((n, room) => n + room.racks.filter((r) => r.watchdog).length, 0);
+  item(t("upg.watchdog"), dogs > 0 ? String(dogs) : "", `${t("upg.watchdogHelp")} ${price(u.watchdog)}.`, lock(u.watchdog.unlock, true), null);
+  item(t("upg.spares"), String(state.spares), t("upg.sparesHelp"), null, null, button("spare", `+1 · ${fmtEur(u.sparePrice)}`));
+  item(t("upg.tech"), state.techs > 0 ? String(state.techs) : "", t("upg.techHelp"),
+    state.techs > 0 ? null : lock(u.tech.unlock), price(u.tech),
+    button("hire", `+1 · ${price(u.tech)}`), ...(state.techs > 0 ? [button("fire", "−1")] : []));
+  item(t("upg.autoSupport"), state.autoSupport ? t("upg.on") : "", t("upg.autoSupportHelp"),
+    state.autoSupport ? null : lock(u.autoSupport.unlock, true), price(u.autoSupport),
+    ...(state.autoSupport ? [] : [button("autoSupport", price(u.autoSupport))]));
   return s;
 }
 

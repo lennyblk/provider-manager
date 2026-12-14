@@ -5,6 +5,7 @@ import { RACK, SERVERS, type ServerKind } from "../data/equipment";
 import { UPGRADES } from "../data/upgrades";
 import { pushLog } from "./log";
 import { usedKw } from "./power";
+import { upkeepPerHour } from "./upgrades";
 import { changeRep } from "./reputation";
 import type { Contract, GameState, Offer, Rack, Server } from "./state";
 
@@ -155,7 +156,7 @@ function close(state: GameState, c: Contract): void {
 
 // What the site makes per hour right now: contract revenue minus electricity and penalties.
 export function netPerHour(state: GameState): number {
-  let net = -usedKw(state.site) * CONFIG.kwhPrice - (state.tech ? UPGRADES.tech.perHour : 0);
+  let net = -usedKw(state.site) * CONFIG.kwhPrice - upkeepPerHour(state);
   for (const c of state.contracts) {
     const st = contractStatus(state, c);
     net += st.perHourNow - st.penaltyPerHour;

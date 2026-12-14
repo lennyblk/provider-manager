@@ -5,10 +5,13 @@ import { UPGRADES } from "../../src/data/upgrades";
 import { addServer, placeRack } from "../../src/sim/actions";
 import { contractStatus, makeOffer, signOffer } from "../../src/sim/contracts";
 import { repairServer } from "../../src/sim/faults";
-import { buyMonitoring, buySpare, probe, stepTech, toggleTech } from "../../src/sim/upgrades";
+import { stepFaults } from "../../src/sim/faults";
+import { stepMails } from "../../src/sim/mails";
+import { netPerHour } from "../../src/sim/contracts";
+import { buyAutoSupport, buyMonitoring, buySpare, buyWatchdog, fireTech, hireTech, probe, stepUpgrades, upkeepPerHour } from "../../src/sim/upgrades";
 import { createGameState, type GameState } from "../../src/sim/state";
 
-function game(sla = false): GameState {
+function game(sla = false, sold = 12): GameState {
   const s = createGameState(2);
   const room = s.site.rooms[0]!;
   placeRack(s, room, 20, 20);
@@ -16,6 +19,8 @@ function game(sla = false): GameState {
   s.offers.push({ id: 500, client: "veloce", kind: "web", count: 1, perHour: 30, days: 30, expiresAt: s.minute + 60, sla });
   signOffer(s, 500);
   s.minute += CONTRACTS.graceMinutes + 1;
+  // other contracted servers, so the investments are unlocked
+  if (sold > 1) rack(s).servers.push(...Array.from({ length: sold - 1 }, (_, i) => ({ id: 700 + i, kind: "web" as const, contractId: 999 })));
   return s;
 }
 const rack = (s: GameState) => s.site.rooms[0]!.racks[0]!;
@@ -43,23 +48,85 @@ test("monitoring is bought once and tells where the trouble is", () => {
   s.cash = 5000;
   expect(buyMonitoring(s)).toBeNull();
   expect(buyMonitoring(s)).toBeNull();
-  expect(s.cash).toBe(5000 - UPGRADES.monitoringPrice);
+  expect(s.cash).toBe(5000 - UPGRADES.monitoring.price);
   expect(probe(s, mail)).toEqual([rack(s).no]);
   delete rack(s).servers[0]!.fault;
   expect(probe(s, mail)).toEqual([]);
 });
 
-test("the technician is paid by the hour and repairs after a while", () => {
+test("investments unlock as the business grows", () => {
+  const s = game(false, 1);
+  expect(buyMonitoring(s)).toBe("locked");
+  expect(hireTech(s)).toBe("locked");
+  expect(buyAutoSupport(s)).toBe("locked");
+});
+
+test("automation costs money every hour, in the net rate too", () => {
   const s = game();
-  toggleTech(s);
-  broke(s, "freeze");
+  const before = netPerHour(s);
+  expect(upkeepPerHour(s)).toBe(0);
+  buyMonitoring(s);
+  buyWatchdog(s, rack(s));
+  hireTech(s);
+  hireTech(s);
+  buyAutoSupport(s);
+  const u = UPGRADES;
+  const total = u.monitoring.perHour + u.watchdog.perHour + 2 * u.tech.perHour + u.autoSupport.perHour;
+  expect(upkeepPerHour(s)).toBe(total);
+  expect(netPerHour(s)).toBeCloseTo(before - total, 6);
   const cash = s.cash;
-  stepTech(s);
-  expect(rack(s).servers[0]!.fault!.until).toBeNull();
-  expect(s.cash).toBeCloseTo(cash - UPGRADES.tech.perHour / 60, 6);
-  s.minute += UPGRADES.tech.delayMinutes;
-  stepTech(s);
+  stepUpgrades(s);
+  expect(s.cash).toBeCloseTo(cash - total / 60, 6);
+  fireTech(s);
+  expect(s.techs).toBe(1);
+});
+
+test("an automatic reboot needs monitoring and leaves the client nothing to write about", () => {
+  const s = game();
+  expect(buyWatchdog(s, rack(s))).toBe("locked");
+  buyMonitoring(s);
+  expect(buyWatchdog(s, rack(s))).toBeNull();
+  broke(s, "freeze");
+  stepUpgrades(s);
+  stepMails(s);
   expect(rack(s).servers[0]!.fault!.until).not.toBeNull();
+  expect(s.mails.filter((m) => m.real)).toEqual([]);
+  // a dead part still needs hands
+  broke(s, "part");
+  stepUpgrades(s);
+  stepFaults(s);
+  expect(rack(s).servers[0]!.fault!.until).toBeNull();
+});
+
+test("each technician takes one job, after a while", () => {
+  const s = game();
+  hireTech(s);
+  const [a, b] = [rack(s).servers[0]!, rack(s).servers[1]!];
+  a.fault = { kind: "freeze", since: s.minute, until: null };
+  b.fault = { kind: "freeze", since: s.minute, until: null };
+  stepUpgrades(s);
+  expect(a.fault.until).toBeNull();
+  s.minute += UPGRADES.tech.delayMinutes;
+  stepUpgrades(s);
+  expect([a.fault.until, b.fault.until].filter((x) => x !== null)).toHaveLength(1);
+  hireTech(s);
+  stepUpgrades(s);
+  expect([a.fault.until, b.fault.until].filter((x) => x !== null)).toHaveLength(2);
+});
+
+test("automatic support needs monitoring and answers each mail rightly", () => {
+  const s = game();
+  expect(buyAutoSupport(s)).toBe("locked");
+  buyMonitoring(s);
+  expect(buyAutoSupport(s)).toBeNull();
+  broke(s, "part");
+  stepMails(s);
+  s.mails.push({ id: 900, contractId: 500, topic: "slow", serverId: null, real: false, sentAt: s.minute, handled: false });
+  const rep = s.reputation;
+  s.minute += UPGRADES.autoSupport.delayMinutes;
+  stepUpgrades(s);
+  expect(s.mails.map((m) => [m.real, m.handled])).toEqual([[true, true]]);
+  expect(s.reputation).toBeGreaterThan(rep);
 });
 
 test("a 99.9 % contract pays penalties much sooner and harder", () => {
