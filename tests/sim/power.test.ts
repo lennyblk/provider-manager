@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { CONFIG } from "../../src/data/config";
 import { createGameState, type Rack, type Server } from "../../src/sim/state";
 import { canDraw, rackKw, rackU, usedKw } from "../../src/sim/power";
 import type { ServerKind } from "../../src/data/equipment";
@@ -20,7 +21,7 @@ test("a new game starts with one empty room and the design's values", () => {
   expect(room.racks).toEqual([]);
   expect(room.clims).toEqual([]);
   expect(s.site.capKw).toBe(48);
-  expect(s.cash).toBe(100000);
+  expect(s.cash).toBe(CONFIG.startCash);
   expect(s.reputation).toBe(50);
   expect(s.minute).toBe(480);
 });

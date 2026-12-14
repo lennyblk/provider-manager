@@ -276,3 +276,8 @@ h2 { margin: 0 0 6px; font: inherit; }
 .upg button { flex: 1; font: inherit; font-weight: 600; color: var(--panel); background: var(--cold); border: 1px solid var(--cold); border-radius: 4px; padding: 6px 8px; cursor: pointer; }
 .upg button:hover { filter: brightness(1.15); }
 .upg button.minor { flex: 0 0 auto; color: var(--txt); background: none; border-color: var(--line2); font-weight: 400; }
+.goal { border: 1px solid var(--line2); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; }
+.goal-bar { height: 4px; margin-top: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.goal-bar > i { display: block; height: 100%; background: var(--cold); }
+.toasts { position: fixed; left: 50%; top: 52px; transform: translateX(-50%); z-index: 20; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.toast { padding: 10px 16px; color: var(--panel); background: var(--cold); border-radius: 6px; font-weight: 600; pointer-events: none; }

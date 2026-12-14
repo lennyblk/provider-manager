@@ -1,8 +1,9 @@
-import { fmtClock, t } from "../i18n";
+import { fmtEur, fmtClock, t } from "../i18n";
 import type { GameState, LogEntry } from "../sim/state";
 import { mountContracts } from "./contracts";
 import type { Answer } from "../sim/mails";
 import { el } from "./dom";
+import { goalsSection } from "./goals";
 import { mountIncidents, reputationSection } from "./incidents";
 
 export function logLine(e: LogEntry): { text: string; cls: string } {
@@ -22,6 +23,7 @@ export function logLine(e: LogEntry): { text: string; cls: string } {
   if (e.code === "offer-gone") return { text: `${e.name ?? ""} · ${t("log.offer-gone")}`, cls: "heat" };
   if (e.code === "event-heatwave" || e.code === "event-powercut" || e.code === "event-ddos" || e.code === "event-spike" || e.code === "event-end")
     return { text: t(`log.${e.code}`), cls: e.code === "event-end" ? "cold" : "alert" };
+  if (e.code === "goal-done") return { text: `${t("log.goal-done")} +${fmtEur(e.ref)}`, cls: "cold" };
   return { text: t(`refuse.${e.code}`), cls: "heat" };
 }
 
@@ -35,9 +37,11 @@ export function mountRightPanel(
   onFilter: () => void,
 ): { update(): void } {
   const broken = el("div");
+  const goals = el("div");
   const business = el("div");
   const rep = el("div");
-  root.append(broken, rep, business);
+  root.append(broken, goals, rep, business);
+  let lastGoals = "";
   const incidents = mountIncidents(broken, getState, onReply, onFilter);
   const contracts = mountContracts(business, getState, onSign, onRefuse, onHaggle);
   const s = el("section");
@@ -51,6 +55,11 @@ export function mountRightPanel(
   return {
     update() {
       incidents.update();
+      const aims = goalsSection(getState());
+      if (aims.innerHTML !== lastGoals) {
+        lastGoals = aims.innerHTML;
+        goals.replaceChildren(aims);
+      }
       contracts.update();
       const next = reputationSection(getState());
       if (next.innerHTML !== lastRep) {

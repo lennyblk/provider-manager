@@ -235,6 +235,7 @@ export function stepContracts(state: GameState): void {
       close(state, c);
       const rep = c.satisfaction >= S.happy ? S.repHappy : c.satisfaction >= S.unhappy ? S.repOk : S.repUnhappy;
       changeRep(state, rep, rep > 0 ? "done" : "done-bad", c.client);
+      if (c.satisfaction >= S.happy) state.stats.happyEnds += 1;
       pushLog(state, "contract-done", c.id, c.client);
     }
   }

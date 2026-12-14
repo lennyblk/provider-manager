@@ -1,5 +1,5 @@
 import "./style.css";
-import { pickLang, setLang, t, type Lang } from "./i18n";
+import { pickLang, setLang, t, type Lang, fmtEur } from "./i18n";
 import { advanceClock } from "./loop";
 import { clampCamera, DOT, pan, startCamera, toScreen, toWorld, wheelFactor, zoomAt, type Camera } from "./render/camera";
 import { drawEquipment, drawGhost, serverAt, type Clients } from "./render/equipment";
@@ -13,6 +13,8 @@ import { ensureOffer, refuseOffer, signOffer } from "./sim/contracts";
 import { gameOver } from "./sim/outcome";
 import { moveServer, repairClim, repairServer } from "./sim/faults";
 import { replyMail } from "./sim/mails";
+import { GOALS } from "./sim/goals";
+import { announce, goalName } from "./ui/goals";
 import { haggle } from "./sim/contracts";
 import { filterAttack, powered } from "./sim/events";
 import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyWatchdog, fireTech, hireTech } from "./sim/upgrades";
@@ -212,6 +214,17 @@ function pickServer(id: number | null): void {
 
 // A new mail or cooling breakdown drops fast forward back to normal speed.
 let waitingFor = 0;
+// Goals already announced (a loaded game starts with its own).
+let announced = 0;
+function watchGoals(): void {
+  for (const id of state.goalsDone.slice(announced)) {
+    const g = GOALS.find((x) => x.id === id);
+    if (g) announce(`${t("goal.reached")} : ${goalName(g)} · +${fmtEur(g.reward)}`);
+    refresh();
+  }
+  announced = state.goalsDone.length;
+}
+
 function watchFaults(): void {
   const clims = room.clims.filter((c) => c.fault && c.fault.until === null).length;
   const waiting = clims + state.mails.filter((m) => !m.handled).length + (state.event ? 1 : 0);
@@ -391,6 +404,7 @@ function mayLeave(action: "new" | "load"): boolean {
 // Puts another game on screen in place of the current one.
 function play(next: GameState): void {
   state = next;
+  announced = next.goalsDone.length;
   selectedServer = null;
   carrying = false;
   tidySince = new Map(next.contracts.map((c) => [c.id, -Infinity]));
@@ -649,6 +663,7 @@ function frame(now: number): void {
     renderMenu();
   }
   watchFaults();
+  watchGoals();
   firstHelp();
 
   ctx.fillStyle = PALETTE.bg;

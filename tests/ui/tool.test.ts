@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { CONFIG } from "../../src/data/config";
 import { applyTool, previewTool, toolOrigin, type Tool } from "../../src/ui/tool";
 import { createGameState } from "../../src/sim/state";
 
@@ -28,7 +29,7 @@ test("preview tells the refusal without changing anything", () => {
   expect(previewTool(s, room, build("rack"), 20, 20)).toBeNull();
   expect(previewTool(s, room, build("web"), 20, 20)).toBe("no-rack");
   expect(previewTool(s, room, { kind: "select" }, 20, 20)).toBeNull();
-  expect(s.cash).toBe(100000);
+  expect(s.cash).toBe(CONFIG.startCash);
   expect(room.racks).toHaveLength(0);
   expect(s.log).toHaveLength(0);
 });

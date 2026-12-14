@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { CONFIG } from "../../src/data/config";
 import { createGameState } from "../../src/sim/state";
 import { step } from "../../src/sim/step";
 
@@ -11,7 +12,7 @@ test("one game hour advances the clock and bills electricity", () => {
   });
   for (let i = 0; i < 60; i++) step(s);
   expect(s.minute).toBe(540);
-  expect(s.cash).toBeCloseTo(100000 - 1.05 * 0.18, 4);
+  expect(s.cash).toBeCloseTo(CONFIG.startCash - 1.05 * 0.18, 4);
 });
 
 test("a step heats the room", () => {

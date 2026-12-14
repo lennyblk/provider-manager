@@ -3,6 +3,7 @@ import { stepContracts } from "./contracts";
 import { powered, running, stepEvents } from "./events";
 import { stepFaults } from "./faults";
 import { isThrottled, stepHeat } from "./heat";
+import { stepGoals } from "./goals";
 import { pushLog } from "./log";
 import { stepMails } from "./mails";
 import { usedKw } from "./power";
@@ -29,4 +30,5 @@ export function step(state: GameState): void {
   stepUpgrades(state);
   stepContracts(state);
   stepMails(state);
+  stepGoals(state);
 }

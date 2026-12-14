@@ -66,7 +66,10 @@ export function stepEvents(state: GameState): void {
   if (e) {
     const gone = e.contractId !== null && !state.contracts.some((c) => c.id === e.contractId);
     if (state.minute < e.endsAt && !gone) return;
-    if (e.kind === "powercut") afterCut(state);
+    if (e.kind === "powercut") {
+      if (e.endsAt <= e.startsAt + state.ups * EVENTS.upsMinutes) state.stats.cutsHeld += 1;
+      afterCut(state);
+    }
     delete state.event;
     pushLog(state, "event-end");
     state.nextEventAt = 0;

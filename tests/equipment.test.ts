@@ -18,7 +18,7 @@ test("config holds the design's starting values", () => {
   expect(CONFIG.heatCell).toBe(2);
   expect(CONFIG.network).toEqual({ w: 4, h: 6 });
   expect(CONFIG.startCapKw).toBe(48);
-  expect(CONFIG.startCash).toBe(100000);
+  expect(CONFIG.startCash).toBe(30000);
   expect(CONFIG.startReputation).toBe(50);
   expect(CONFIG.kwhPrice).toBe(0.18);
   expect(CONFIG.speeds).toEqual([0, 1, 4, 16]);

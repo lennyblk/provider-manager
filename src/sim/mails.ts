@@ -77,6 +77,7 @@ export function replyMail(state: GameState, mailId: number, answer: Answer): Ref
   }
   const delta = MAILS[answer][m.real ? "real" : "false"];
   mood(c, delta);
+  if (delta > 0) state.stats.goodReplies += 1;
   if (answer === "deny") changeRep(state, m.real ? MAILS.repCaught : MAILS.repFirm, m.real ? "caught" : "firm", c.client);
   pushLog(state, delta > 0 ? "mail-good" : "mail-bad", c.id, c.client);
   // anything but a denial on a real problem stays on the list until it is fixed

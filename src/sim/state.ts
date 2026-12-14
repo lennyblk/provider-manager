@@ -55,7 +55,7 @@ export interface Room {
 }
 
 export type LogCode = Refusal | "rack-hot" | "rack-ok" | "offer-new" | "contract-signed" | "contract-late" | "contract-done" | "save-failed"
-  | "mail-good" | "mail-bad" | "server-freeze" | "server-part" | "server-fixed" | "clim-fault" | "clim-fixed" | "contract-down" | "contract-lost" | "offer-gone" | "event-heatwave" | "event-powercut" | "event-ddos" | "event-spike" | "event-end";
+  | "mail-good" | "mail-bad" | "server-freeze" | "server-part" | "server-fixed" | "clim-fault" | "clim-fixed" | "contract-down" | "contract-lost" | "offer-gone" | "event-heatwave" | "event-powercut" | "event-ddos" | "event-spike" | "event-end" | "goal-done";
 
 export type RepCause = "down" | "missing" | "hot" | "good" | "done" | "done-bad" | "lost" | "caught" | "firm" | "ignored";
 
@@ -144,6 +144,8 @@ export interface GameState {
   antiDdos: boolean;
   event?: GameEvent;
   nextEventAt: number; // 0: not drawn yet
+  goalsDone: string[];
+  stats: { goodReplies: number; happyEnds: number; cleanMinutes: number; cutsHeld: number }; // for the goals
   nextContractNo: number;
   faultSeen?: boolean; // the first-breakdown help has been shown
   rng: number; // seed of the game's random numbers
@@ -197,6 +199,8 @@ export function createGameState(seed = 1): GameState {
     ups: 0,
     antiDdos: false,
     nextEventAt: 0,
+    goalsDone: [],
+    stats: { goodReplies: 0, happyEnds: 0, cleanMinutes: 0, cutsHeld: 0 },
     nextContractNo: 1,
     rng: seed,
     lastHour: { revenue: 0, penalties: 0 },

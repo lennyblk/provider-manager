@@ -6,7 +6,7 @@ export const CONFIG = {
   network: { w: 4, h: 6 },
   power: { w: 5, h: 8 },
   startCapKw: 48,
-  startCash: 100000,
+  startCash: 30000,
   startReputation: 50,
   kwhPrice: 0.18,
   refundRatio: 0.5,
