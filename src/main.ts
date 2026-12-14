@@ -28,6 +28,8 @@ import { shortCard, showTip } from "./ui/tooltip";
 import { mountToolbar } from "./ui/toolbar";
 import { mountTopbar } from "./ui/topbar";
 import { mountZoom } from "./ui/zoom";
+import { mountTutorial } from "./ui/tutorial";
+import { enterStep, tickTour, type Tour } from "./ui/tutorial-steps";
 
 // Every new game draws different offers.
 const newGameState = () => createGameState(Date.now() >>> 0);
@@ -104,6 +106,23 @@ let left: ReturnType<typeof mountLeftPanel>;
 let right: ReturnType<typeof mountRightPanel>;
 let toolbar: ReturnType<typeof mountToolbar>;
 let zoomBar: ReturnType<typeof mountZoom>;
+let tutoCard: ReturnType<typeof mountTutorial>;
+
+// The tutorial follows the player, not the save: the step reached is kept in
+// the browser, "done" once finished or skipped.
+const TUTO_KEY = "provider-manager.tutorial";
+let tour: Tour | null = null;
+function showStep(next: Tour | null): void {
+  tour = next;
+  localStorage.setItem(TUTO_KEY, next ? String(next.step) : "done");
+  tutoCard.update(tour);
+}
+// Picks up a tutorial left half way.
+function resumeTour(): void {
+  const kept = localStorage.getItem(TUTO_KEY);
+  tour = kept === null || kept === "done" ? null : enterStep(Number(kept), state);
+  tutoCard.update(tour);
+}
 
 function zoomView(sx: number, sy: number, factor: number): void {
   cam = clampCamera(zoomAt(cam, sx, sy, factor), viewW, viewH, room);
@@ -168,6 +187,12 @@ function mountUi(): void {
     (factor) => zoomView(viewW / 2, viewH / 2, factor),
     () => zoomView(viewW / 2, viewH / 2, 1 / cam.zoom),
   );
+  tutoCard = mountTutorial(
+    document.getElementById("view")!,
+    () => showStep(enterStep(tour!.step + 1, state)),
+    () => showStep(null),
+  );
+  tutoCard.update(tour);
   refresh();
 }
 mountUi();
@@ -191,7 +216,7 @@ function renderMenu(): void {
           confirming,
         }
       : null,
-    { resume: closeMenu, continueGame, newGame: startNewGame, load: loadGame, save: saveToFile, lang: chooseLang },
+    { resume: closeMenu, tutorial: () => { closeMenu(); showStep(enterStep(0, state)); }, continueGame, newGame: startNewGame, load: loadGame, save: saveToFile, lang: chooseLang },
   );
 }
 
@@ -243,6 +268,7 @@ function mayLeave(action: "new" | "load"): boolean {
 // Puts another game on screen in place of the current one.
 function play(next: GameState): void {
   state = next;
+  tour = null;
   room = state.site.rooms[0]!;
   started = true;
   tool = { kind: "select" };
@@ -268,6 +294,7 @@ function continueGame(): void {
     return;
   }
   play(loaded);
+  resumeTour();
   menuOpen = gameOver(loaded) !== null;
   renderMenu();
 }
@@ -280,6 +307,7 @@ async function startNewGame(): Promise<void> {
   fileText = "";
   fileAt = null;
   play(newGameState());
+  if (localStorage.getItem(TUTO_KEY) !== "done") showStep(enterStep(0, state));
   menuOpen = false;
   renderMenu();
   // where a file can be rewritten, ask for one now; cancelling is fine
@@ -301,6 +329,7 @@ async function loadGame(): Promise<void> {
   }
   picked.keep();
   play(loaded);
+  resumeTour();
   fileText = serialize(loaded);
   fileAt = loaded.minute;
   menuOpen = gameOver(loaded) !== null;
@@ -448,6 +477,10 @@ function frame(now: number): void {
   if (state.site.capKw > lastCap) flashAt = now;
   lastCap = state.site.capKw;
   zoomBar.update(cam.zoom);
+  if (tour) {
+    const next = tickTour(tour, state);
+    if (next !== tour) showStep(next);
+  }
   drawRoom(ctx, room, cam);
   const under = hover ? objectAt(room, hover.x, hover.y) : null;
   const hoverId = under ? (under.kind === "rack" ? under.rack.id : under.clim.id) : null;

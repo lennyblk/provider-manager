@@ -1,4 +1,5 @@
 import { CONFIG } from "../data/config";
+import { CONTRACTS } from "../data/contracts";
 import { CLIM, GRID_UPGRADE, RACK, SERVERS } from "../data/equipment";
 import { en } from "./en";
 import { fr, type Key } from "./fr";
@@ -51,6 +52,8 @@ function gameSlots(): Record<string, string> {
     gridKw: fmtKw(GRID_UPGRADE.addKw),
     throttle: `${fmt.kw.format(CONFIG.heat.throttleC)} °C`,
     refund: fmtPct(CONFIG.refundRatio * 100),
+    startKw: fmtKw(CONFIG.startCapKw),
+    grace: `${CONTRACTS.graceMinutes / 60} h`,
   };
 }
 

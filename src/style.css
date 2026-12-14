@@ -226,3 +226,9 @@ h2 { margin: 0 0 6px; font: inherit; }
 .menubox > button { height: 32px; font: inherit; color: var(--txt); background: none; border: 1px solid var(--line2); border-radius: 3px; cursor: pointer; }
 .menubox > button:hover { color: var(--hi); border-color: var(--dim); }
 .menubox .langs { margin: 8px auto 0; }
+
+.tuto { position: absolute; left: 10px; top: 10px; width: min(300px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--panel); border: 1px solid var(--cold); border-radius: 6px; }
+.tuto[hidden] { display: none; }
+.tuto p { margin: 0; }
+.tuto .cactions { align-items: center; justify-content: space-between; }
+.tuto .cactions button { flex: 0 0 auto; padding: 3px 12px; }

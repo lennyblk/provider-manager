@@ -16,6 +16,7 @@ export interface MenuView {
 
 export interface MenuActions {
   resume(): void;
+  tutorial(): void;
   continueGame(): void;
   newGame(): void;
   load(): void;
@@ -49,6 +50,7 @@ export function showMenu(view: MenuView | null, on: MenuActions): void {
   button(t(view.confirming === "new" ? "menu.confirm" : "menu.new"), on.newGame);
   button(t(view.confirming === "load" ? "menu.confirm" : "menu.load"), on.load);
   if (view.canSave) button(t("menu.save"), on.save);
+  if (view.canResume) button(t("menu.tutorial"), on.tutorial);
 
   if (view.confirming) box.append(el("p", "heat", t("menu.discard")));
 
