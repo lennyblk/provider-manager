@@ -1,5 +1,6 @@
 import { CONFIG } from "../data/config";
 import { GRID_UPGRADE } from "../data/equipment";
+import { EVENTS } from "../data/events";
 import type { Rect } from "../sim/geometry";
 import { t } from "../i18n";
 import type { Room } from "../sim/state";
@@ -29,8 +30,14 @@ function paintHeat(room: Room): HTMLCanvasElement {
   const from = CONFIG.display.heatFromC;
   const throttle = CONFIG.heat.throttleC;
   const d = heatImage!.data;
+  // A heat wave warms the whole room, and the air takes long to cool down after
+  // it: only what stands out from the room's coldest spot is painted, so the
+  // floor does not stay yellow. Throttling itself still follows the real heat.
+  let coldest = Infinity;
+  for (const v of room.temp) if (v < coldest) coldest = v;
+  const offset = Math.min(EVENTS.heatwave.ambient, Math.max(0, coldest - CONFIG.heat.ambient));
   for (let i = 0; i < room.temp.length; i++) {
-    const temp = room.temp[i]!;
+    const temp = room.temp[i]! - offset;
     const hot = temp > throttle;
     const [r, g, b] = hot ? ALERT : HEAT;
     const a = temp <= from ? 0 : hot ? 0.35 : Math.min(0.45, ((temp - from) / (throttle - from)) * 0.45);
@@ -229,4 +236,23 @@ export function drawZone(ctx: CanvasRenderingContext2D, cam: Camera, r: Rect): v
   ctx.setLineDash([5, 4]);
   ctx.strokeRect(x + 0.5, y + 0.5, w, h);
   ctx.setLineDash([]);
+}
+
+// Top of the floor view while a heat wave lasts.
+export function drawHeatwave(ctx: CanvasRenderingContext2D, width: number): void {
+  ctx.save();
+  ctx.font = `600 13px ${FONT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const text = t("event.heatwave.banner");
+  const w = ctx.measureText(text).width + 28;
+  roundRect(ctx, width / 2 - w / 2, 14, w, 28, 8);
+  ctx.fillStyle = P.panel;
+  ctx.fill();
+  ctx.strokeStyle = P.heat;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = P.heat;
+  ctx.fillText(text, width / 2, 28.5);
+  ctx.restore();
 }

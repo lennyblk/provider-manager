@@ -1,5 +1,4 @@
-// Where a game is kept. Every browser holds one save in its own storage. Files
-// on the player's computer are written in place with the File System Access API
+// Where a game is kept: a file on the player's computer, written in place with the File System Access API
 // (Chrome, Edge); elsewhere (Firefox) saving downloads a copy. The pickers are
 // not in TypeScript's DOM types yet.
 type Handle = FileSystemFileHandle & {
@@ -11,26 +10,6 @@ interface Pickers {
 }
 const pickers = window as unknown as Pickers;
 const TYPES = [{ description: "provider-manager", accept: { "application/json": [".json"] } }];
-
-const BROWSER_KEY = "provider-manager.save";
-
-export function readBrowserSave(): string | null {
-  try {
-    return localStorage.getItem(BROWSER_KEY);
-  } catch {
-    return null;
-  }
-}
-
-// False if the browser refuses (storage blocked or full).
-export function writeBrowserSave(text: string): boolean {
-  try {
-    localStorage.setItem(BROWSER_KEY, text);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export function downloadSave(text: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));

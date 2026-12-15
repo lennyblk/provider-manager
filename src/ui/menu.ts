@@ -5,7 +5,6 @@ export interface MenuView {
   over: "cash" | "reputation" | null;
   canResume: boolean;
   canSave: boolean;
-  continueAt: number | null; // game minute of the save kept in the browser, at launch
   files: boolean; // the browser can rewrite a file by itself
   file: string | null;
   fileAt: number | null; // game minute last written to a file
@@ -17,7 +16,6 @@ export interface MenuView {
 export interface MenuActions {
   resume(): void;
   tutorial(): void;
-  continueGame(): void;
   newGame(): void;
   load(): void;
   save(): void;
@@ -46,7 +44,6 @@ export function showMenu(view: MenuView | null, on: MenuActions): void {
     box.append(b);
   };
   if (view.canResume) button(t("menu.resume"), on.resume);
-  if (view.continueAt !== null) button(`${t("menu.continue")} · ${fmtClock(view.continueAt)}`, on.continueGame);
   button(t(view.confirming === "new" ? "menu.confirm" : "menu.new"), on.newGame);
   button(t(view.confirming === "load" ? "menu.confirm" : "menu.load"), on.load);
   if (view.canSave) button(t("menu.save"), on.save);
@@ -54,7 +51,7 @@ export function showMenu(view: MenuView | null, on: MenuActions): void {
 
   if (view.confirming) box.append(el("p", "heat", t("menu.discard")));
 
-  box.append(el("p", "dim", t("menu.auto")));
+  if (view.files) box.append(el("p", "dim", t("menu.auto")));
   if (view.fileAt !== null) {
     box.append(el("p", "dim", `${view.file ?? t("menu.copy")} · ${t("menu.savedAt")} ${fmtClock(view.fileAt)}`));
   }

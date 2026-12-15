@@ -5,7 +5,7 @@ import { clampCamera, DOT, pan, startCamera, toScreen, toWorld, wheelFactor, zoo
 import { drawEquipment, drawGhost, serverAt, type Clients } from "./render/equipment";
 import { PALETTE } from "./render/palette";
 import { buildLinks, drawLinks, Requests } from "./render/links";
-import { drawFixtureGhost, drawFixtures, drawRoom, drawZone } from "./render/room";
+import { drawFixtureGhost, drawFixtures, drawHeatwave, drawRoom, drawZone } from "./render/room";
 import { buyGridUpgrade, checkMove, checkMoveGroup, movableAt, movableRect, movablesIn, moveGroup, moveItem, objectAt, removeServer, type Movable } from "./sim/actions";
 import { rackU, usedKw } from "./sim/power";
 import { RACK, SERVERS } from "./data/equipment";
@@ -16,7 +16,7 @@ import { replyMail } from "./sim/mails";
 import { GOALS } from "./sim/goals";
 import { announce, goalName } from "./ui/goals";
 import { haggle } from "./sim/contracts";
-import { filterAttack, powered } from "./sim/events";
+import { filterAttack, powered, running as eventRunning } from "./sim/events";
 import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyWatchdog, fireTech, hireTech } from "./sim/upgrades";
 import { rackRect } from "./sim/geometry";
 import { isTidy } from "./sim/contracts";
@@ -32,7 +32,7 @@ import { mountRightPanel } from "./ui/rightpanel";
 import { showMenu } from "./ui/menu";
 import {
   chooseLoadFile, chooseSaveFile, downloadSave, fileName, filesSupported, forgetFile,
-  readBrowserSave, writeBrowserSave, writeSave,
+  writeSave,
 } from "./ui/savefile";
 import { mountPanelResize } from "./ui/resize";
 import { applyTool, previewTool, type Tool } from "./ui/tool";
@@ -336,14 +336,12 @@ mountPanelResize(document.getElementById("app")!);
 
 function renderMenu(): void {
   const over = started ? gameOver(state) : null;
-  const kept = menuOpen && !started ? readBrowserSave() : null;
   showMenu(
     menuOpen
       ? {
           over,
           canResume: started && !over,
           canSave: started && !over,
-          continueAt: kept === null ? null : (deserialize(kept)?.minute ?? null),
           files: filesSupported(),
           file: fileName(),
           fileAt,
@@ -352,7 +350,7 @@ function renderMenu(): void {
           confirming,
         }
       : null,
-    { resume: closeMenu, tutorial: () => { closeMenu(); showStep(enterStep(0, state)); }, continueGame, newGame: startNewGame, load: loadGame, save: saveToFile, lang: chooseLang },
+    { resume: closeMenu, tutorial: () => { closeMenu(); showStep(enterStep(0, state)); }, newGame: startNewGame, load: loadGame, save: saveToFile, lang: chooseLang },
   );
 }
 
@@ -362,27 +360,24 @@ function closeMenu(): void {
   renderMenu();
 }
 
-// Keeps the game in the browser, and in its file if it has one. A lost game is
-// never written over the last good save.
+// Writes the game to its file, if it has one. A lost game is never written over
+// the last good save.
 async function save(): Promise<boolean> {
-  if (!started || gameOver(state)) return false;
+  if (!started || gameOver(state) || !fileName()) return false;
   const text = serialize(state);
   const minute = state.minute;
-  let ok = writeBrowserSave(text);
-  if (fileName()) {
-    if (await writeSave(text)) {
-      fileText = text;
-      fileAt = minute;
-    } else ok = false;
+  if (await writeSave(text)) {
+    fileText = text;
+    fileAt = minute;
+    return true;
   }
-  if (!ok) pushLog(state, "save-failed");
-  return ok;
+  pushLog(state, "save-failed");
+  return false;
 }
 
 async function saveToFile(): Promise<void> {
   menuError = null;
   if (!filesSupported()) {
-    await save();
     fileText = serialize(state);
     fileAt = state.minute;
     downloadSave(fileText);
@@ -394,8 +389,7 @@ async function saveToFile(): Promise<void> {
 // first, so that loading your own file really takes you back to where it was.
 function mayLeave(action: "new" | "load"): boolean {
   if (confirming === action || (started && gameOver(state))) return true;
-  const current = started ? serialize(state) : readBrowserSave();
-  if (current === null || current === fileText) return true;
+  if (!started || serialize(state) === fileText) return true;
   confirming = action;
   renderMenu();
   return false;
@@ -426,20 +420,6 @@ function play(next: GameState): void {
   userMoved = false;
   cam = startCamera(viewW, viewH, room);
   mountUi();
-}
-
-function continueGame(): void {
-  menuError = null;
-  const loaded = deserialize(readBrowserSave() ?? "");
-  if (!loaded) {
-    menuError = "load";
-    renderMenu();
-    return;
-  }
-  play(loaded);
-  resumeTour();
-  menuOpen = gameOver(loaded) !== null;
-  renderMenu();
 }
 
 async function startNewGame(): Promise<void> {
@@ -485,10 +465,10 @@ setInterval(() => void (menuOpen || save()), AUTOSAVE_MS);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") void save();
 });
-// Leaving the page: the browser save is instant, so warn only if it is refused.
+// Leaving the page: warn if the game is not in a file yet, or not in its latest state.
 window.addEventListener("beforeunload", (e) => {
-  if (!started || gameOver(state)) return;
-  if (!writeBrowserSave(serialize(state))) e.preventDefault();
+  if (!started || gameOver(state) || serialize(state) === fileText) return;
+  e.preventDefault();
 });
 
 // Pointer position on the floor, in dots.
@@ -692,6 +672,7 @@ function frame(now: number): void {
     ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
     ctx.fillRect(0, 0, viewW, viewH);
   }
+  if (eventRunning(state, "heatwave")) drawHeatwave(ctx, viewW);
   if (carrying && hover) {
     const to = objectAt(room, hover.x, hover.y);
     const { server } = selection();
