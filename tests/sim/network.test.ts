@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import { NET } from "../../src/data/network";
+import { silencedSince } from "../../src/sim/events";
+import { buyFirewall } from "../../src/sim/upgrades";
 import { addServer, demolishAt, placeRack, placeSwitch } from "../../src/sim/actions";
 import { contractStatus, signOffer } from "../../src/sim/contracts";
 import { connect, isSlow, latencyMs, linkOf, moveInRack } from "../../src/sim/network";
@@ -91,4 +93,24 @@ test("a client asking for low latency is unhappy with a far server", () => {
   expect(contractStatus(s, s.contracts[0]!).slow).toBe(1);
   s.contracts[0]!.maxMs = 100;
   expect(contractStatus(s, s.contracts[0]!).slow).toBe(0);
+});
+
+test("an attack floods the target's cables, unless a firewall stands on each", () => {
+  const s = racks(1);
+  const room = s.site.rooms[0]!;
+  const rack = room.racks[0]!;
+  addServer(s, room, 3, 3, "web");
+  addServer(s, room, 3, 3, "storage");
+  sign(s, "web", 1);
+  const target = s.contracts[0]!.id;
+  s.offers.push({ id: 901, client: "bystander", kind: "storage", count: 1, perHour: 30, days: 30, expiresAt: s.minute + 60 });
+  signOffer(s, 901);
+  s.minute += 24 * 60;
+  s.event = { kind: "ddos", startsAt: s.minute, endsAt: s.minute + 120, contractId: target };
+  expect(silencedSince(s, target)).toBe(s.minute);
+  // the neighbour on the same cable suffers too
+  expect(isSlow(s, room, rack)).toBe(true);
+  expect(buyFirewall(s, rack)).toBeNull();
+  expect(silencedSince(s, target)).toBeNull();
+  expect(isSlow(s, room, rack)).toBe(false);
 });

@@ -1,5 +1,6 @@
 import { NET } from "../data/network";
 import { climRect, rackRect, switchRect, type Rect } from "../sim/geometry";
+import { floodGbps } from "../sim/events";
 import { linkOf, uplinkGbps } from "../sim/network";
 import type { GameState, Rack, Room } from "../sim/state";
 import { buildDirect, buildNetwork, pathLength, pathPoint, type CableNet, type Pt } from "./cables";
@@ -16,13 +17,13 @@ export interface Links {
   power: CableNet;
 }
 
-export function buildLinks(room: Room): Links {
+export function buildLinks(state: GameState, room: Room): Links {
   const cables: Links["cables"] = [];
   const uplinks = new Map<number, Pt[]>();
   room.switches.forEach((sw, i) => {
     const path = buildDirect(room.net, [switchRect(sw)], [i]).routes[0]!;
     uplinks.set(sw.id, path);
-    cables.push({ path, slow: uplinkGbps(room, sw.id) > NET.uplink });
+    cables.push({ path, slow: uplinkGbps(state, room, sw.id) > NET.uplink });
   });
   const routes = room.racks.map((rack, i) => {
     const link = linkOf(rack);
@@ -101,6 +102,11 @@ export class Requests {
     for (const rack of room.racks) {
       const route = links.routes[rackIndex.get(rack)!];
       if (!route) continue;
+      // an attack: a torrent of red dots down the cable
+      const flood = floodGbps(state, rack);
+      if (flood > 0 && this.packets.length < MAX_PACKETS && Math.random() < flood * 0.6 * speed * dt) {
+        this.packets.push({ path: route, len: pathLength(route), d: 0, color: P.alert, pace: 1.5 });
+      }
       for (const s of rack.servers) {
         if (s.contractId === null || this.packets.length >= MAX_PACKETS) continue;
         if (Math.random() < chance) {

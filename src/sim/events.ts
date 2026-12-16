@@ -1,8 +1,9 @@
 import { CONTRACTS } from "../data/contracts";
 import { EVENTS } from "../data/events";
+import { NET } from "../data/network";
 import { pushLog } from "./log";
 import { random } from "./random";
-import type { EventKind, GameState, Refusal } from "./state";
+import type { EventKind, GameState, Rack, Refusal } from "./state";
 
 const KINDS: EventKind[] = ["heatwave", "powercut", "ddos", "spike"];
 const between = (state: GameState, [lo, hi]: [number, number]) => lo + Math.floor(random(state) * (hi - lo + 1));
@@ -17,10 +18,30 @@ export function powered(state: GameState): boolean {
   return !running(state, "powercut") || state.minute < state.event!.startsAt + state.ups * EVENTS.upsMinutes;
 }
 
+// The racks holding a contract's servers.
+const racksOf = (state: GameState, contractId: number) =>
+  state.site.rooms.flatMap((room) => room.racks.filter((r) => r.servers.some((s) => s.contractId === contractId)));
+
+// Is an attack on this contract stopped? By the site-wide filter, or by a
+// firewall on every one of its racks.
+export function shielded(state: GameState, contractId: number): boolean {
+  if (state.antiDdos) return true;
+  const racks = racksOf(state, contractId);
+  return racks.length > 0 && racks.every((r) => r.firewall);
+}
+
+// Gbit/s an attack is pouring onto a rack's cable right now.
+export function floodGbps(state: GameState, rack: Rack): number {
+  const e = state.event;
+  if (!e || !running(state, "ddos") || state.antiDdos || rack.firewall || e.contractId === null) return 0;
+  const hit = racksOf(state, e.contractId);
+  return hit.includes(rack) ? NET.ddosGbps / hit.length : 0;
+}
+
 // Since when an event keeps a contract's servers from answering, or null.
 export function silencedSince(state: GameState, contractId: number): number | null {
   if (!powered(state)) return state.event!.startsAt + state.ups * EVENTS.upsMinutes;
-  if (running(state, "ddos") && !state.antiDdos && state.event!.contractId === contractId) return state.event!.startsAt;
+  if (running(state, "ddos") && state.event!.contractId === contractId && !shielded(state, contractId)) return state.event!.startsAt;
   return null;
 }
 

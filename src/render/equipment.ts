@@ -6,7 +6,7 @@ import { objectAt, type Refusal } from "../sim/actions";
 import { switchRect, climRect, rackRect, type Rect } from "../sim/geometry";
 import { isThrottled, isWarm, rackTemp } from "../sim/heat";
 import { rackKw, rackU } from "../sim/power";
-import type { Switch, Clim, Rack, Room } from "../sim/state";
+import type { GameState, Switch, Clim, Rack, Room } from "../sim/state";
 import { toolOrigin, type Tool } from "../ui/tool";
 import { DOT, toScreen, type Camera } from "./camera";
 import { FONT, PALETTE as P } from "./palette";
@@ -114,7 +114,7 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
   if (text) {
     setFont(ctx, fs);
     const temp = rackTemp(room, rack);
-    const auto = rack.watchdog ? " ↻" : "";
+    const auto = `${rack.watchdog ? " ↻" : ""}${rack.firewall ? " ⛨" : ""}`;
     pair(ctx, x + pad, x + w - pad, y + pad / 2 + fs / 2,
       [t("log.rack", { n: rack.no }), t("log.rackShort", { n: rack.no })], P.hi,
       hot || warm ? `⚠ ${fmtTemp(temp)}` : fmtTemp(temp), hot ? P.alert : warm ? P.heat : P.dim);
@@ -284,9 +284,9 @@ function drawRange(ctx: CanvasRenderingContext2D, cam: Camera, c: Rect): void {
 // By contract id. grouped: undefined for single-server contracts.
 export type Clients = Map<number, { client: string; no: number; grouped?: boolean; flash: number }>;
 
-function drawSwitch(ctx: CanvasRenderingContext2D, room: Room, sw: Switch, cam: Camera, state: "none" | "hover" | "selected"): void {
+function drawSwitch(ctx: CanvasRenderingContext2D, game: GameState, room: Room, sw: Switch, cam: Camera, state: "none" | "hover" | "selected"): void {
   const [x, y, w, h] = box(cam, switchRect(sw), 0.15);
-  const full = uplinkGbps(room, sw.id) > NET.uplink;
+  const full = uplinkGbps(game, room, sw.id) > NET.uplink;
   roundRect(ctx, x, y, w, h, 5 * cam.zoom);
   ctx.fillStyle = P.panel;
   ctx.fill();
@@ -312,11 +312,12 @@ export function drawEquipment(
   hoverId: number | null = null,
   clients: Clients = new Map(),
   picked: number | null = null, // the selected server
+  game?: GameState,
 ): void {
   const stateOf = (id: number) => (id === selectedId ? "selected" : id === hoverId ? "hover" : "none");
   for (const r of room.racks) drawRack(ctx, room, r, cam, stateOf(r.id), clients, picked);
   for (const c of room.clims) drawClim(ctx, c, cam, stateOf(c.id));
-  for (const s of room.switches) drawSwitch(ctx, room, s, cam, stateOf(s.id));
+  if (game) for (const s of room.switches) drawSwitch(ctx, game, room, s, cam, stateOf(s.id));
   // a rack with servers and no cable serves nobody: seen from far out
   for (const r of room.racks) if (linkOf(r) === null) alarm(ctx, cam, rackRect(r), false);
   // a broken clim has no client to report it: it gets a mark visible from far out

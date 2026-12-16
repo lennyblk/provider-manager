@@ -1,3 +1,4 @@
+import { NET } from "../data/network";
 import { UPGRADES } from "../data/upgrades";
 import { repairClim, repairServer } from "./faults";
 import { replyMail } from "./mails";
@@ -37,6 +38,14 @@ export function buyAutoSupport(state: GameState): Refusal | null {
   const refused = pay(state, UPGRADES.autoSupport);
   if (!refused) state.autoSupport = true;
   return refused;
+}
+
+export function buyFirewall(state: GameState, rack: Rack): Refusal | null {
+  if (rack.firewall) return null;
+  if (state.cash < NET.firewallPrice) return "cash";
+  state.cash -= NET.firewallPrice;
+  rack.firewall = true;
+  return null;
 }
 
 export function buyUps(state: GameState): Refusal | null {

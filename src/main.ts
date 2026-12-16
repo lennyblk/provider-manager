@@ -18,7 +18,7 @@ import { announce, goalName } from "./ui/goals";
 import { haggle } from "./sim/contracts";
 import { connect, moveInRack } from "./sim/network";
 import { filterAttack, powered, running as eventRunning } from "./sim/events";
-import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyWatchdog, fireTech, hireTech } from "./sim/upgrades";
+import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyFirewall, buyWatchdog, fireTech, hireTech } from "./sim/upgrades";
 import { rackRect } from "./sim/geometry";
 import { isTidy } from "./sim/contracts";
 import { actionsFor, type Action, type ActionSet } from "./ui/actions";
@@ -198,6 +198,7 @@ function act(id: Action["id"]): void {
   let refused = null;
   if (id === "repair") refused = clim && repairClim(state, clim);
   else if (id === "watchdog") refused = rack && buyWatchdog(state, rack);
+  else if (id === "firewall") refused = rack && buyFirewall(state, rack);
   else if (rack && server) {
     if (id === "reboot" || id === "replace") refused = repairServer(state, rack, server.id);
     else if (id === "move") carrying = true;
@@ -697,12 +698,12 @@ function frame(now: number): void {
   drawRoom(ctx, room, cam);
   const under = hover ? objectAt(room, hover.x, hover.y) : null;
   const hoverId = under ? placedId(under) : null;
-  const links = buildLinks(room);
+  const links = buildLinks(state, room);
   requests.update(dt, running, state, room, links);
   drawLinks(ctx, cam, links);
   requests.draw(ctx, cam, room);
   drawFixtures(ctx, room, cam, state.site.capKw, usedKw(state.site), Math.max(0, 1 - (now - flashAt) / FLASH_MS));
-  drawEquipment(ctx, room, cam, selectedId, hoverId, clientMarks(now), selectedServer);
+  drawEquipment(ctx, room, cam, selectedId, hoverId, clientMarks(now), selectedServer, state);
   if (!powered(state)) {
     // the room goes dark
     ctx.fillStyle = "rgba(0, 0, 0, 0.55)";

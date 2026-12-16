@@ -1,5 +1,6 @@
 import { SERVERS } from "../data/equipment";
 import { NET } from "../data/network";
+import { floodGbps } from "./events";
 import { rackRect, switchRect, type Rect } from "./geometry";
 import type { GameState, Rack, Refusal, Room } from "./state";
 
@@ -27,17 +28,20 @@ export function rackGbps(rack: Rack): number {
 
 export const linkCapacity = (rack: Rack): number => (linkOf(rack) === 0 ? NET.boxLink : NET.switchLink);
 
-export function uplinkGbps(room: Room, switchId: number): number {
-  return room.racks.filter((r) => linkOf(r) === switchId).reduce((n, r) => n + rackGbps(r), 0);
+// What actually runs down a rack's cable: its clients' traffic and any attack.
+export const cableGbps = (state: GameState, rack: Rack): number => rackGbps(rack) + floodGbps(state, rack);
+
+export function uplinkGbps(state: GameState, room: Room, switchId: number): number {
+  return room.racks.filter((r) => linkOf(r) === switchId).reduce((n, r) => n + cableGbps(state, r), 0);
 }
 
 // Is what a rack sends more than its cable, or its switch's uplink, can carry?
 export function isSlow(state: GameState, room: Room, rack: Rack): boolean {
   const link = linkOf(rack);
   if (link === null) return false;
-  const own = rackGbps(rack);
+  const own = cableGbps(state, rack);
   if (own > linkCapacity(rack) + 1e-9) return true;
-  return link !== 0 && own > 0 && uplinkGbps(room, link) > NET.uplink + 1e-9;
+  return link !== 0 && own > 0 && uplinkGbps(state, room, link) > NET.uplink + 1e-9;
 }
 
 const centre = (r: Rect): [number, number] => [r.x + r.w / 2, r.y + r.h / 2];

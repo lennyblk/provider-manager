@@ -1,3 +1,4 @@
+import { shielded } from "../sim/events";
 import { EVENTS } from "../data/events";
 import { MAILS } from "../data/mails";
 import { hasSpare } from "../sim/contracts";
@@ -59,7 +60,7 @@ function eventCard(state: GameState, e: GameEvent): HTMLElement {
     box.append(el("div", ok ? "cold" : "alert", t(ok ? "event.spareOk" : "event.spareNeeded", { kind: t(`short.${client.kind}`) })));
   }
   if (e.kind === "ddos") {
-    if (state.antiDdos) box.append(el("div", "cold", t("event.protected")));
+    if (e.contractId !== null && shielded(state, e.contractId)) box.append(el("div", "cold", t("event.protected")));
     else if (state.minute < e.endsAt - EVENTS.ddos.filterMinutes) {
       const actions = el("div", "cactions");
       const b = el("button", "sign", `${t("event.filter")} ${fmtEur(EVENTS.ddos.filterPrice)}`);

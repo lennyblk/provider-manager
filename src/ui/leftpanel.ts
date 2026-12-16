@@ -1,7 +1,7 @@
 import { CONFIG } from "../data/config";
 import { CONTRACTS } from "../data/contracts";
 import { NET } from "../data/network";
-import { latencyMs, linkCapacity, linkOf, portsUsed, rackGbps, uplinkGbps } from "../sim/network";
+import { latencyMs, linkCapacity, linkOf, portsUsed, cableGbps, uplinkGbps } from "../sim/network";
 import { UPGRADES } from "../data/upgrades";
 import { CLIM, RACK, SERVERS } from "../data/equipment";
 import { fmtEur, fmtEurRate, fmtKw, fmtTemp, t } from "../i18n";
@@ -142,7 +142,8 @@ function rackCard(state: GameState, room: Room, rack: Rack, selected: number | n
     row(t("card.temp"), fmtTemp(rackTemp(room, rack)), hot ? "alert" : warm ? "heat" : "hi"),
     row(t("card.state"), t(hot ? "card.throttled" : warm ? "card.warm" : "card.ok"), hot ? "alert" : warm ? "heat" : "cold"),
     row(t("card.link"), linkName(room, rack), linkOf(rack) === null ? "alert" : "hi"),
-    ...(linkOf(rack) === null ? [] : [row(t("card.load"), fmtLoad(rackGbps(rack), linkCapacity(rack)), rack.slow ? "alert" : "hi")]),
+    ...(linkOf(rack) === null ? [] : [row(t("card.load"), fmtLoad(cableGbps(state, rack), linkCapacity(rack)), rack.slow ? "alert" : "hi")]),
+    row(t("card.firewall"), t(rack.firewall ? "upg.on" : "card.none"), rack.firewall ? "cold" : "dim"),
     row(t("card.elec"), fmtEurRate(kw * CONFIG.kwhPrice)),
     row(t("card.earns"), fmtEurRate(earns), earns > 0 ? "cold" : "hi"),
   ];
@@ -203,8 +204,8 @@ function linkName(room: Room, rack: Rack): string {
   return t("card.linkSwitch", { n: room.switches.find((s) => s.id === link)?.no ?? "?" });
 }
 
-function switchCard(room: Room, sw: Switch): HTMLElement[] {
-  const load = uplinkGbps(room, sw.id);
+function switchCard(state: GameState, room: Room, sw: Switch): HTMLElement[] {
+  const load = uplinkGbps(state, room, sw.id);
   return [
     el("div", "hi", t("card.linkSwitch", { n: sw.no })),
     el("p", "desc", t("item.switch.desc")),
@@ -265,7 +266,7 @@ export function mountLeftPanel(
       const sel = section(t("panel.selected"));
       const target = resolveSelection(room, getSelected());
       if (!target) sel.append(el("p", "dim", t("panel.none")));
-      else sel.append(...(target.kind === "rack" ? rackCard(state, room, target.rack, getServer()) : target.kind === "clim" ? climCard(target.clim) : switchCard(room, target.sw)));
+      else sel.append(...(target.kind === "rack" ? rackCard(state, room, target.rack, getServer()) : target.kind === "clim" ? climCard(target.clim) : switchCard(state, room, target.sw)));
       next.append(sel, investments(state));
       if (next.innerHTML === last) return;
       last = next.innerHTML;

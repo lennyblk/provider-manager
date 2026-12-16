@@ -32,6 +32,7 @@ export interface Rack {
   watchdog?: boolean; // hung servers reboot by themselves
   link?: number | null; // see sim/network.ts linkOf
   slow?: boolean; // last known "network saturated" state
+  firewall?: boolean;
 }
 
 export interface Switch {

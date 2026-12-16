@@ -1,5 +1,6 @@
 import { CONFIG } from "../data/config";
 import { SERVERS } from "../data/equipment";
+import { NET } from "../data/network";
 import { FAULTS } from "../data/faults";
 import { UPGRADES } from "../data/upgrades";
 import { fmtEur, t } from "../i18n";
@@ -7,7 +8,7 @@ import type { Clim, GameState, Rack, Server } from "../sim/state";
 import { soldServers } from "../sim/upgrades";
 
 export interface Action {
-  id: "reboot" | "replace" | "move" | "remove" | "repair" | "cancel" | "watchdog";
+  id: "reboot" | "replace" | "move" | "remove" | "repair" | "cancel" | "watchdog" | "firewall";
   label: string;
   disabled?: boolean;
 }
@@ -27,6 +28,11 @@ function watchdog(state: GameState, rack: Rack | null): Action[] {
   return [{ id: "watchdog", label: why ? `${t("upg.watchdog")} : ${why}` : `${t("upg.watchdog")} · ${fmtEur(u.price)}`, disabled: !!why }];
 }
 
+function firewall(rack: Rack | null): Action[] {
+  if (!rack || rack.firewall) return [];
+  return [{ id: "firewall", label: `${t("action.firewall")} · ${fmtEur(NET.firewallPrice)}` }];
+}
+
 // What can be ordered on the selected server or clim, shown beside the tools.
 export function actionsFor(state: GameState, rack: Rack | null, server: Server | null, clim: Clim | null, carrying: boolean): Action[] {
   if (server) {
@@ -36,9 +42,9 @@ export function actionsFor(state: GameState, rack: Rack | null, server: Server |
     if (server.fault?.kind === "part" && !busy) list.push({ id: "replace", label: `${t("action.replace")} · ${fmtEur(FAULTS.partPrice[server.kind])}` });
     list.push({ id: "move", label: t("action.move"), disabled: !!server.fault });
     list.push({ id: "remove", label: `${t("card.remove")} +${fmtEur(SERVERS[server.kind].price * CONFIG.refundRatio)}` });
-    return [...list, ...watchdog(state, rack)];
+    return [...list, ...watchdog(state, rack), ...firewall(rack)];
   }
-  if (rack) return watchdog(state, rack);
+  if (rack) return [...watchdog(state, rack), ...firewall(rack)];
   if (clim?.fault && clim.fault.until === null) return [{ id: "repair", label: `${t("action.repair")} · ${fmtEur(FAULTS.climPrice)}` }];
   return [];
 }
