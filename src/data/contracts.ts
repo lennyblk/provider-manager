@@ -21,6 +21,7 @@ export const CONTRACTS = {
     perDownHour: -2,
     perOverdueHour: -4,
     perHotHour: -1,
+    perSlowHour: -1,
     perHealthyContractHour: 0.08,
   },
   clients: [

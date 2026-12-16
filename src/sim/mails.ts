@@ -11,7 +11,7 @@ const broken = (s: Server) => s.fault?.kind === "freeze" || s.fault?.kind === "p
 
 function serversOf(state: GameState, contractId: number): { server: Server; hot: boolean }[] {
   return state.site.rooms.flatMap((room) =>
-    room.racks.flatMap((rack) => rack.servers.filter((s) => s.contractId === contractId).map((server) => ({ server, hot: rack.hot }))),
+    room.racks.flatMap((rack) => rack.servers.filter((s) => s.contractId === contractId).map((server) => ({ server, hot: rack.hot || !!rack.slow }))),
   );
 }
 

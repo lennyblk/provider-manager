@@ -4,9 +4,9 @@ import { advanceClock } from "./loop";
 import { clampCamera, DOT, pan, startCamera, toScreen, toWorld, wheelFactor, zoomAt, type Camera } from "./render/camera";
 import { drawEquipment, drawGhost, serverAt, type Clients } from "./render/equipment";
 import { PALETTE } from "./render/palette";
-import { buildLinks, drawLinks, Requests } from "./render/links";
+import { buildLinks, drawCableHint, drawLinks, Requests } from "./render/links";
 import { drawFixtureGhost, drawFixtures, drawHeatwave, drawRoom, drawZone } from "./render/room";
-import { buyGridUpgrade, checkMove, checkMoveGroup, movableAt, movableRect, movablesIn, moveGroup, moveItem, objectAt, removeServer, type Movable } from "./sim/actions";
+import { buyGridUpgrade, checkMove, checkMoveGroup, movableAt, movableRect, movablesIn, moveGroup, moveItem, objectAt, removeServer, type Movable, fixtureAt, placedId, } from "./sim/actions";
 import { rackU, usedKw } from "./sim/power";
 import { RACK, SERVERS } from "./data/equipment";
 import { ensureOffer, refuseOffer, signOffer } from "./sim/contracts";
@@ -16,6 +16,7 @@ import { replyMail } from "./sim/mails";
 import { GOALS } from "./sim/goals";
 import { announce, goalName } from "./ui/goals";
 import { haggle } from "./sim/contracts";
+import { connect } from "./sim/network";
 import { filterAttack, powered, running as eventRunning } from "./sim/events";
 import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyWatchdog, fireTech, hireTech } from "./sim/upgrades";
 import { rackRect } from "./sim/geometry";
@@ -205,6 +206,30 @@ function act(id: Action["id"]): void {
   }
   if (refused) pushLog(state, refused);
   refresh();
+}
+
+// The cable tool: a rack then a switch or the network box, in either order.
+// A switch or the box stays held, to plug several racks one after the other.
+let cableFrom: { rack: number } | { end: number } | null = null;
+function cableClick(x: number, y: number): void {
+  const at = objectAt(room, x, y);
+  const end = at?.kind === "switch" ? at.sw.id : fixtureAt(room, x, y) === "net" ? 0 : null;
+  const held = cableFrom && "rack" in cableFrom ? room.racks.find((r) => r.id === (cableFrom as { rack: number }).rack) : undefined;
+  let refused = null;
+  if (at?.kind === "rack") {
+    selectedId = at.rack.id;
+    if (cableFrom && "end" in cableFrom) refused = connect(room, at.rack, cableFrom.end);
+    else if (held === at.rack) {
+      refused = connect(room, at.rack, null); // clicked twice: unplug
+      cableFrom = null;
+    } else cableFrom = { rack: at.rack.id };
+  } else if (end !== null) {
+    if (held) {
+      refused = connect(room, held, end);
+      cableFrom = null;
+    } else cableFrom = { end };
+  } else cableFrom = null;
+  if (refused) pushLog(state, refused);
 }
 
 function pickServer(id: number | null): void {
@@ -519,9 +544,14 @@ canvas.addEventListener("mousedown", (e) => {
     refresh();
     return;
   }
+  if (tool.kind === "cable") {
+    cableClick(x, y);
+    refresh();
+    return;
+  }
   const out = applyTool(state, room, tool, x, y);
   if (out.type === "select") {
-    selectedId = out.target ? (out.target.kind === "rack" ? out.target.rack.id : out.target.clim.id) : null;
+    selectedId = out.target ? (placedId(out.target)) : null;
     pickServer(out.target?.kind === "rack" ? serverAt(cam, out.target.rack, e.offsetY) : null);
   } else if (out.type === "demolished" && selectedId !== null && !room.racks.some((r) => r.id === selectedId) && !room.clims.some((c) => c.id === selectedId)) {
     selectedId = null;
@@ -574,11 +604,12 @@ canvas.addEventListener("wheel", (e) => {
 }, { passive: false });
 window.addEventListener("keydown", (e) => {
   if (menuOpen) return;
-  const shortcut: Record<string, Tool> = { Escape: { kind: "select" }, KeyS: { kind: "select" }, KeyC: { kind: "move" }, KeyX: { kind: "demolish" } };
+  const shortcut: Record<string, Tool> = { Escape: { kind: "select" }, KeyS: { kind: "select" }, KeyC: { kind: "move" }, KeyX: { kind: "demolish" }, KeyV: { kind: "cable" } };
   const next = shortcut[e.code];
   if (next && !e.metaKey && !e.ctrlKey && !e.altKey) {
     tool = next;
     carrying = false;
+    cableFrom = null;
     moving = null;
     picked = [];
     zone = null;
@@ -660,7 +691,7 @@ function frame(now: number): void {
   if (tour && !menuOpen) aim(targetOf(STEPS[tour.step]!, state, tool));
   drawRoom(ctx, room, cam);
   const under = hover ? objectAt(room, hover.x, hover.y) : null;
-  const hoverId = under ? (under.kind === "rack" ? under.rack.id : under.clim.id) : null;
+  const hoverId = under ? placedId(under) : null;
   const links = buildLinks(room);
   requests.update(dt, running, state, room, links);
   drawLinks(ctx, cam, links);
@@ -695,6 +726,16 @@ function frame(now: number): void {
     }
     if (zone && hover) drawZone(ctx, cam, zoneRect(zone, hover));
   }
+  if (tool.kind === "cable" && cableFrom) {
+    const held = cableFrom;
+    const rect = "rack" in held
+      ? movableRect(room, { kind: "rack", id: held.rack })
+      : held.end === 0 ? room.net : movableRect(room, { kind: "switch", id: held.end });
+    if (rect) {
+      drawFixtureGhost(ctx, cam, rect, true);
+      if (hover) drawCableHint(ctx, cam, rect, hover.x, hover.y);
+    }
+  } else if (tool.kind !== "cable") cableFrom = null;
   if (hover && !moving && !zone && !groupFrom) drawGhost(ctx, room, cam, tool, hover.x, hover.y, previewTool(state, room, tool, hover.x, hover.y));
 
   uiTimer += dt;

@@ -25,6 +25,7 @@ export function mountToolbar(
   for (const [tool, icon, key] of [
     [{ kind: "select" }, "select", "tool.select"],
     [{ kind: "move" }, "move", "tool.move"],
+    [{ kind: "cable" }, "cable", "tool.cable"],
     [{ kind: "demolish" }, "demolish", "tool.demolish"],
   ] as const) {
     const b = el("button", "tool");

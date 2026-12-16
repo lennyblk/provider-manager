@@ -1,3 +1,4 @@
+import { NET } from "../data/network";
 import { CONFIG } from "../data/config";
 import { CONTRACTS } from "../data/contracts";
 import { UPGRADES } from "../data/upgrades";
@@ -52,6 +53,9 @@ function gameSlots(): Record<string, string> {
     climCool: fmtKw(CLIM.coolKw),
     climKw: fmtKw(CLIM.kw),
     gridKw: fmtKw(GRID_UPGRADE.addKw),
+    switchPorts: String(NET.switchPorts),
+    switchLink: `${NET.switchLink} Gbit/s`,
+    boxLink: `${NET.boxLink} Gbit/s`,
     warn: `${fmt.kw.format(CONFIG.heat.warnC)} °C`,
     throttle: `${fmt.kw.format(CONFIG.heat.throttleC)} °C`,
     refund: fmtPct(CONFIG.refundRatio * 100),

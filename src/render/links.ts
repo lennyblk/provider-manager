@@ -1,22 +1,48 @@
-import { climRect, rackRect } from "../sim/geometry";
+import { NET } from "../data/network";
+import { climRect, rackRect, switchRect, type Rect } from "../sim/geometry";
+import { linkOf, uplinkGbps } from "../sim/network";
 import type { GameState, Rack, Room } from "../sim/state";
 import { buildDirect, buildNetwork, pathLength, pathPoint, type CableNet, type Pt } from "./cables";
 import { DOT, toScreen, type Camera } from "./camera";
 import { SERVER_COLOR } from "./equipment";
 import { PALETTE as P } from "./palette";
 
-// Every rack has its own network cable from the network box; power cables are
-// chained from the cabinet to every rack and clim. Both are laid automatically.
+// Every rack has its own network cable, from the network box or from its switch
+// (itself cabled to the box); power cables are chained from the cabinet to every
+// rack and clim.
 export interface Links {
-  net: CableNet; // routes indexed like room.racks
+  cables: { path: Pt[]; slow: boolean }[]; // network cables to draw
+  routes: (Pt[] | null)[]; // indexed like room.racks: from the box to the rack, null when unplugged
   power: CableNet;
 }
 
 export function buildLinks(room: Room): Links {
-  return {
-    net: buildDirect(room.net, room.racks.map(rackRect)),
-    power: buildNetwork(room.power, [...room.racks.map(rackRect), ...room.clims.map(climRect)]),
-  };
+  const cables: Links["cables"] = [];
+  const uplinks = new Map<number, Pt[]>();
+  room.switches.forEach((sw, i) => {
+    const path = buildDirect(room.net, [switchRect(sw)], [i]).routes[0]!;
+    uplinks.set(sw.id, path);
+    cables.push({ path, slow: uplinkGbps(room, sw.id) > NET.uplink });
+  });
+  const routes = room.racks.map((rack, i) => {
+    const link = linkOf(rack);
+    if (link === null) return null;
+    const sw = room.switches.find((s) => s.id === link);
+    const path = buildDirect(sw ? switchRect(sw) : room.net, [rackRect(rack)], [i]).routes[0]!;
+    cables.push({ path, slow: !!rack.slow });
+    return sw ? [...uplinks.get(sw.id)!, ...path] : path;
+  });
+  return { cables, routes, power: buildNetwork(room.power, [...room.racks.map(rackRect), ...room.clims.map(climRect)]) };
+}
+
+// The cable being laid, from the held end to the pointer.
+export function drawCableHint(ctx: CanvasRenderingContext2D, cam: Camera, from: Rect, x: number, y: number): void {
+  ctx.save();
+  ctx.strokeStyle = P.cold;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  stroke(ctx, cam, [[from.x + from.w / 2, from.y + from.h / 2], [x, y]], 0);
+  ctx.restore();
 }
 
 function stroke(ctx: CanvasRenderingContext2D, cam: Camera, path: Pt[], shift: number): void {
@@ -37,9 +63,11 @@ export function drawLinks(ctx: CanvasRenderingContext2D, cam: Camera, links: Lin
   ctx.globalAlpha = 0.35;
   for (const s of links.power.segments) stroke(ctx, cam, s, 0.6); // power runs beside the network
   ctx.globalAlpha = 0.8;
-  ctx.strokeStyle = P.line2;
   ctx.lineWidth = Math.max(1.5, 2.5 * cam.zoom);
-  for (const s of links.net.segments) stroke(ctx, cam, s, 0);
+  for (const c of links.cables) {
+    ctx.strokeStyle = c.slow ? P.alert : P.line2;
+    stroke(ctx, cam, c.path, 0);
+  }
   ctx.globalAlpha = 1;
 }
 
@@ -50,6 +78,7 @@ interface Packet {
   len: number;
   d: number;
   color: string;
+  pace: number; // below 1 on a saturated cable
 }
 
 const PER_SERVER_PER_SECOND = 0.5; // packets per contracted server, per real second at ×1
@@ -63,19 +92,19 @@ export class Requests {
   update(dt: number, speed: number, state: GameState, room: Room, links: Links): void {
     if (speed === 0) return;
     const pace = Math.sqrt(speed);
-    for (const p of this.packets) p.d += DOTS_PER_SECOND * pace * dt;
+    for (const p of this.packets) p.d += DOTS_PER_SECOND * p.pace * pace * dt;
     this.packets = this.packets.filter((p) => p.d < p.len);
     this.dropped = Math.max(0, this.dropped - dt);
 
     const rackIndex = new Map<Rack, number>(room.racks.map((r, i) => [r, i]));
     const chance = PER_SERVER_PER_SECOND * speed * dt;
     for (const rack of room.racks) {
-      const route = links.net.routes[rackIndex.get(rack)!];
+      const route = links.routes[rackIndex.get(rack)!];
       if (!route) continue;
       for (const s of rack.servers) {
         if (s.contractId === null || this.packets.length >= MAX_PACKETS) continue;
         if (Math.random() < chance) {
-          this.packets.push({ path: route, len: pathLength(route), d: 0, color: rack.hot ? P.alert : SERVER_COLOR[s.kind] });
+          this.packets.push({ path: route, len: pathLength(route), d: 0, color: rack.hot ? P.alert : SERVER_COLOR[s.kind], pace: rack.slow ? 0.35 : 1 });
         }
       }
     }

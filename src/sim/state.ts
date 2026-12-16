@@ -3,7 +3,7 @@ import type { ServerKind } from "../data/equipment";
 import type { Rect } from "./geometry";
 
 // Why an action was refused, in the order the checks run.
-export type Refusal = "outside" | "occupied" | "cash" | "power" | "no-rack" | "rack-full" | "locked";
+export type Refusal = "outside" | "occupied" | "cash" | "power" | "no-rack" | "rack-full" | "locked" | "no-port";
 
 // Why a server is off. freeze and part are breakdowns; reboot and move are the
 // player's own doing. until: when it serves again, null while nobody has acted.
@@ -30,6 +30,15 @@ export interface Rack {
   hot: boolean; // last known throttled state, to log only changes
   warm?: boolean; // last known "getting warm" state, same use
   watchdog?: boolean; // hung servers reboot by themselves
+  link?: number | null; // see sim/network.ts linkOf
+  slow?: boolean; // last known "network saturated" state
+}
+
+export interface Switch {
+  id: number;
+  no: number; // number shown to the player
+  x: number;
+  y: number;
 }
 
 export interface Clim {
@@ -52,13 +61,14 @@ export interface Room {
   scratch: Float32Array;
   racks: Rack[];
   clims: Clim[];
+  switches: Switch[];
   nextRackNo: number;
 }
 
-export type LogCode = Refusal | "rack-warm" | "rack-hot" | "rack-ok" | "offer-new" | "contract-signed" | "contract-late" | "contract-done" | "save-failed"
+export type LogCode = Refusal | "rack-slow" | "rack-warm" | "rack-hot" | "rack-ok" | "offer-new" | "contract-signed" | "contract-late" | "contract-done" | "save-failed"
   | "mail-good" | "mail-bad" | "server-freeze" | "server-part" | "server-fixed" | "clim-fault" | "clim-fixed" | "contract-down" | "contract-lost" | "offer-gone" | "event-heatwave" | "event-powercut" | "event-ddos" | "event-spike" | "event-end" | "goal-done";
 
-export type RepCause = "down" | "missing" | "hot" | "good" | "done" | "done-bad" | "lost" | "caught" | "firm" | "ignored" | "haggle";
+export type RepCause = "down" | "missing" | "hot" | "good" | "done" | "done-bad" | "lost" | "caught" | "firm" | "ignored" | "haggle" | "slow";
 
 export interface RepEvent {
   minute: number;
@@ -176,6 +186,7 @@ export function createRoom(id: number): Room {
     scratch: new Float32Array(cw * ch),
     racks: [],
     clims: [],
+    switches: [],
     nextRackNo: 1,
   };
 }

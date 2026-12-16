@@ -1,3 +1,4 @@
+import { NET } from "../data/network";
 import { fmtEur, fmtKw, t } from "../i18n";
 import type { CatalogItem } from "./catalog";
 import { itemKeys } from "./catalog";
@@ -27,6 +28,7 @@ export function shortCard(item: CatalogItem): HTMLElement {
   const card = el("div", "card");
   card.append(el("div", "hi", t(k.name)), el("div", "dim role", t(k.role)));
   card.append(row(t("card.price"), fmtEur(item.price)));
+  if (item.id === "switch") card.append(row(t("card.ports"), String(NET.switchPorts)), row(t("card.uplink"), `${NET.uplink} Gbit/s`));
   if (item.u !== null) card.append(row(t("card.u"), `${item.u}U`));
   if (item.id === "grid") card.append(row(t("top.power"), `+${fmtKw(item.kw)}`, "cold"));
   else if (item.kw > 0) card.append(row(t("card.kw"), fmtKw(item.kw)));

@@ -4,6 +4,7 @@ import { powered, running, stepEvents } from "./events";
 import { stepFaults } from "./faults";
 import { isThrottled, isWarm, stepHeat } from "./heat";
 import { stepGoals } from "./goals";
+import { isSlow } from "./network";
 import { pushLog } from "./log";
 import { stepMails } from "./mails";
 import { usedKw } from "./power";
@@ -26,6 +27,9 @@ export function step(state: GameState): void {
       const warm = isWarm(room, rack);
       if (warm && !hot && !rack.warm) pushLog(state, "rack-warm", rack.no);
       rack.warm = warm;
+      const slow = isSlow(state, room, rack);
+      if (slow && !rack.slow) pushLog(state, "rack-slow", rack.no);
+      rack.slow = slow;
     }
   }
   if (power) state.cash -= (usedKw(state.site) * CONFIG.kwhPrice) / 60;

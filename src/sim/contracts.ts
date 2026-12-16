@@ -4,7 +4,9 @@ import { FAULTS, SATISFACTION } from "../data/faults";
 import { RACK, SERVERS, type ServerKind } from "../data/equipment";
 import { UPGRADES } from "../data/upgrades";
 import { RENT, EVENTS } from "../data/events";
+import { NET } from "../data/network";
 import { powered, running, silencedSince } from "./events";
+import { linkOf } from "./network";
 import { pushLog } from "./log";
 import { random } from "./random";
 import { usedKw } from "./power";
@@ -78,11 +80,11 @@ function assign(state: GameState): void {
     let have = mine.length;
     // tidy first: racks already holding the contract, then those with the most free of its kind
     const free = new Map<Rack, number>();
-    for (const x of servers) if (x.server.kind === c.kind && x.server.contractId === null) free.set(x.rack, (free.get(x.rack) ?? 0) + 1);
+    for (const x of servers) if (x.server.kind === c.kind && x.server.contractId === null && linkOf(x.rack) !== null) free.set(x.rack, (free.get(x.rack) ?? 0) + 1);
     const rank = (r: Rack) => (mine.some((m) => m.rack === r) ? 100 : 0) + (free.get(r) ?? 0);
     for (const x of [...servers].sort((a, b) => rank(b.rack) - rank(a.rack))) {
       if (have >= c.count) break;
-      if (x.server.kind === c.kind && x.server.contractId === null) {
+      if (x.server.kind === c.kind && x.server.contractId === null && linkOf(x.rack) !== null) {
         x.server.contractId = c.id;
         have++;
       }
@@ -111,6 +113,7 @@ export interface ContractStatus {
   tidy: boolean; // gathered in as few racks as its servers need
   overdue: number; // down for longer than the client tolerates
   hot: number; // working servers in a throttled rack
+  slow: number; // working servers answering slowly (network saturated), hot ones apart
   perHourNow: number; // what it pays at the moment
   penaltyPerHour: number;
 }
@@ -124,12 +127,16 @@ export function isTidy(state: GameState, c: Contract): boolean {
 export function contractStatus(state: GameState, c: Contract): ContractStatus {
   const mine = allServers(state).filter((x) => x.server.contractId === c.id);
   const silenced = silencedSince(state, c.id); // a power cut or an attack
-  const working = silenced === null ? mine.filter((x) => !x.server.fault) : [];
+  const plugged = (x: { rack: Rack }) => linkOf(x.rack) !== null;
+  const working = silenced === null ? mine.filter((x) => !x.server.fault && plugged(x)) : [];
   // a move is a planned pause: it earns nothing but upsets nobody
-  const down = silenced === null ? mine.filter((x) => x.server.fault && x.server.fault.kind !== "move") : mine;
+  const broken = silenced === null ? mine.filter((x) => x.server.fault && x.server.fault.kind !== "move") : mine;
+  const unplugged = silenced === null ? mine.filter((x) => !x.server.fault && !plugged(x)) : [];
   const tolerance = c.sla ? UPGRADES.sla.toleranceMinutes : FAULTS.toleranceMinutes;
-  const overdue = down.filter((x) => state.minute - (silenced ?? x.server.fault!.since) > tolerance).length;
+  const overdue = broken.filter((x) => state.minute - (silenced ?? x.server.fault!.since) > tolerance).length;
+  const down = [...broken, ...unplugged];
   const hot = working.filter((x) => x.rack.hot).length;
+  const slow = working.filter((x) => !x.rack.hot && x.rack.slow).length;
   const per = c.perHour / c.count;
   const inGrace = state.minute <= c.signedAt + CONTRACTS.graceMinutes;
   const missing = inGrace ? 0 : c.count - mine.length;
@@ -141,7 +148,8 @@ export function contractStatus(state: GameState, c: Contract): ContractStatus {
     tidy,
     overdue,
     hot,
-    perHourNow: per * (working.length - hot + hot * CONTRACTS.throttledRatio) * bonus,
+    slow,
+    perHourNow: per * (working.length - hot - slow + hot * CONTRACTS.throttledRatio + slow * NET.slowEarns) * bonus,
     penaltyPerHour: (missing + overdue) * per * (c.sla ? UPGRADES.sla.penaltyRatio : CONTRACTS.penaltyRatio),
   };
 }
@@ -219,13 +227,14 @@ export function stepContracts(state: GameState): void {
       state.cash += ((c.perHour / c.count) * EVENTS.spike.spareShare) / 60;
       c.satisfaction = Math.min(100, c.satisfaction + EVENTS.spike.mood / 60);
     } else if (spiking) c.satisfaction += EVENTS.spike.moodShort / 60;
-    const good = st.assigned === c.count && st.down === 0 && st.hot === 0 && !(spiking && !absorbed);
+    const good = st.assigned === c.count && st.down === 0 && st.hot === 0 && st.slow === 0 && !(spiking && !absorbed);
     const mood = good
       ? S.perGoodHour
-      : (missing * S.perMissingHour + st.down * S.perDownHour + st.hot * S.perHotHour) / c.count;
+      : (missing * S.perMissingHour + st.down * S.perDownHour + st.hot * S.perHotHour + st.slow * S.perSlowHour) / c.count;
     c.satisfaction = Math.max(0, Math.min(100, c.satisfaction + mood / 60));
     const share = (servers: number, perHour: number) => (servers / c.count) * (perHour / 60);
     changeRep(state, share(st.hot, R.perHotHour), "hot", c.client);
+    changeRep(state, share(st.slow, R.perSlowHour), "slow", c.client);
     changeRep(state, share(missing, R.perMissingHour), "missing", c.client);
     changeRep(state, share(st.overdue, R.perOverdueHour), "down", c.client);
     // an outage counts against the client's opinion at once, and is shown as such

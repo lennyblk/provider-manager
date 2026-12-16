@@ -7,10 +7,10 @@ afterEach(() => setLang("fr"));
 
 const item = (id: string) => CATALOG.find((i) => i.id === id)!;
 
-test("the toolbar lists the six items in order, in four categories", () => {
-  expect(CATALOG.map((i) => i.id)).toEqual(["rack", "web", "storage", "gpu", "clim", "grid"]);
-  expect(CATEGORIES).toEqual(["racks", "servers", "cooling", "power"]);
-  expect(CATALOG.map((i) => i.category)).toEqual(["racks", "servers", "servers", "servers", "cooling", "power"]);
+test("the toolbar lists the seven items in order, in five categories", () => {
+  expect(CATALOG.map((i) => i.id)).toEqual(["rack", "web", "storage", "gpu", "switch", "clim", "grid"]);
+  expect(CATEGORIES).toEqual(["racks", "servers", "network", "cooling", "power"]);
+  expect(CATALOG.map((i) => i.category)).toEqual(["racks", "servers", "servers", "servers", "network", "cooling", "power"]);
 });
 
 test("items carry the design's numbers", () => {

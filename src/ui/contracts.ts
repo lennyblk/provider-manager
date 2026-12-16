@@ -57,6 +57,8 @@ function contractCard(state: GameState, c: Contract): HTMLElement {
       ? [t("contract.grace"), "heat"]
       : st.hot > 0
         ? [t("contract.hot"), "alert"]
+        : st.slow > 0
+          ? [t("contract.slow"), "heat"]
         : [t("contract.ok"), "cold"];
   const card = el("div", `ccard${c.late ? " late" : ""}`);
   card.append(

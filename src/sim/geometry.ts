@@ -1,5 +1,6 @@
 import { CLIM, RACK } from "../data/equipment";
-import type { Clim, Rack } from "./state";
+import { NET } from "../data/network";
+import type { Clim, Rack, Switch } from "./state";
 
 // An axis-aligned area of the floor, in dots.
 export interface Rect {
@@ -10,6 +11,7 @@ export interface Rect {
 }
 
 export const rackRect = (r: Rack): Rect => ({ x: r.x, y: r.y, w: RACK.w, h: RACK.h });
+export const switchRect = (s: Switch): Rect => ({ x: s.x, y: s.y, w: NET.switch.w, h: NET.switch.h });
 export const climRect = (c: Clim): Rect => ({ x: c.x, y: c.y, w: CLIM.w, h: CLIM.h });
 
 export function overlaps(a: Rect, b: Rect): boolean {

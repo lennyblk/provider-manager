@@ -10,7 +10,9 @@ export function resolveSelection(room: Room, id: number | null): Placed | null {
   const rack = room.racks.find((r) => r.id === id);
   if (rack) return objectAt(room, rack.x, rack.y);
   const clim = room.clims.find((c) => c.id === id);
-  return clim ? objectAt(room, clim.x, clim.y) : null;
+  if (clim) return objectAt(room, clim.x, clim.y);
+  const sw = room.switches.find((s) => s.id === id);
+  return sw ? objectAt(room, sw.x, sw.y) : null;
 }
 
 export interface RoomSummary {

@@ -24,6 +24,7 @@ export const SATISFACTION = {
   perDownHour: -20, // with the whole contract down; a part of it counts in proportion
   perMissingHour: -30,
   perHotHour: -8,
+  perSlowHour: -5,
   perGoodHour: 0.5,
   leaveBelow: 20, // the client cancels
   happy: 80,

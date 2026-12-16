@@ -1,10 +1,12 @@
+import { NET } from "../data/network";
+import { linkOf, portsUsed, uplinkGbps } from "../sim/network";
 import { CLIM, RACK, SERVERS, type ServerKind } from "../data/equipment";
 import { fmtKw, fmtTemp, t } from "../i18n";
 import { objectAt, type Refusal } from "../sim/actions";
-import { climRect, rackRect, type Rect } from "../sim/geometry";
+import { switchRect, climRect, rackRect, type Rect } from "../sim/geometry";
 import { isThrottled, isWarm, rackTemp } from "../sim/heat";
 import { rackKw, rackU } from "../sim/power";
-import type { Clim, Rack, Room } from "../sim/state";
+import type { Switch, Clim, Rack, Room } from "../sim/state";
 import { toolOrigin, type Tool } from "../ui/tool";
 import { DOT, toScreen, type Camera } from "./camera";
 import { FONT, PALETTE as P } from "./palette";
@@ -282,6 +284,26 @@ function drawRange(ctx: CanvasRenderingContext2D, cam: Camera, c: Rect): void {
 // By contract id. grouped: undefined for single-server contracts.
 export type Clients = Map<number, { client: string; no: number; grouped?: boolean; flash: number }>;
 
+function drawSwitch(ctx: CanvasRenderingContext2D, room: Room, sw: Switch, cam: Camera, state: "none" | "hover" | "selected"): void {
+  const [x, y, w, h] = box(cam, switchRect(sw), 0.15);
+  const full = uplinkGbps(room, sw.id) > NET.uplink;
+  roundRect(ctx, x, y, w, h, 5 * cam.zoom);
+  ctx.fillStyle = P.panel;
+  ctx.fill();
+  ctx.strokeStyle = state === "selected" ? P.hi : full ? P.alert : state === "hover" ? P.txt : P.dim;
+  ctx.lineWidth = state === "selected" ? 2 : 1;
+  ctx.stroke();
+  const fs = fontPx(cam);
+  if (fs < 8) return;
+  setFont(ctx, Math.max(8, fs - 1));
+  ctx.textAlign = "center";
+  ctx.fillStyle = P.txt;
+  fitText(ctx, `switch ${sw.no}`, x + w / 2, y + h * 0.35, w - 4);
+  ctx.fillStyle = full ? P.alert : P.dim;
+  fitText(ctx, `${portsUsed(room, sw.id)}/${NET.switchPorts}`, x + w / 2, y + h * 0.72, w - 4);
+  ctx.textAlign = "left";
+}
+
 export function drawEquipment(
   ctx: CanvasRenderingContext2D,
   room: Room,
@@ -294,6 +316,9 @@ export function drawEquipment(
   const stateOf = (id: number) => (id === selectedId ? "selected" : id === hoverId ? "hover" : "none");
   for (const r of room.racks) drawRack(ctx, room, r, cam, stateOf(r.id), clients, picked);
   for (const c of room.clims) drawClim(ctx, c, cam, stateOf(c.id));
+  for (const s of room.switches) drawSwitch(ctx, room, s, cam, stateOf(s.id));
+  // a rack with servers and no cable serves nobody: seen from far out
+  for (const r of room.racks) if (linkOf(r) === null) alarm(ctx, cam, rackRect(r), false);
   // a broken clim has no client to report it: it gets a mark visible from far out
   for (const c of room.clims) if (c.fault) alarm(ctx, cam, climRect(c), c.fault.until !== null);
   for (const c of room.clims) {
@@ -316,9 +341,9 @@ export function drawGhost(
   if (tool.kind !== "build" || refusal === "outside") return;
   const color = refusal === null ? P.cold : P.alert;
   let area: Rect | null = null;
-  if (tool.item === "rack" || tool.item === "clim") {
+  if (tool.item === "rack" || tool.item === "clim" || tool.item === "switch") {
     const [x, y] = toolOrigin(tool, px, py);
-    const size = tool.item === "rack" ? RACK : CLIM;
+    const size = tool.item === "rack" ? RACK : tool.item === "clim" ? CLIM : NET.switch;
     area = { x, y, w: size.w, h: size.h };
   } else {
     const at = objectAt(room, px, py);

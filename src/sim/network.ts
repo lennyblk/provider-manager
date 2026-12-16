@@ -1,0 +1,39 @@
+import { NET } from "../data/network";
+import type { GameState, Rack, Refusal, Room } from "./state";
+
+// Where a rack's cable goes: 0 for the network box, a switch's id, or null when
+// unplugged. Saves made before cabling have no value: the box.
+export const linkOf = (r: Rack): number | null => (r.link === undefined ? 0 : r.link);
+
+export const portsOf = (target: number): number => (target === 0 ? NET.boxPorts : NET.switchPorts);
+export const portsUsed = (room: Room, target: number): number => room.racks.filter((r) => linkOf(r) === target).length;
+
+// Plugs a rack into the box (0) or a switch, or unplugs it (null).
+export function connect(room: Room, rack: Rack, target: number | null): Refusal | null {
+  if (linkOf(rack) === target) return null;
+  if (target !== null && portsUsed(room, target) >= portsOf(target)) return "no-port";
+  rack.link = target;
+  return null;
+}
+
+// What a rack's servers under contract ask of its cable.
+export function rackGbps(rack: Rack): number {
+  let sum = 0;
+  for (const s of rack.servers) if (s.contractId !== null && !s.fault) sum += NET.gbps[s.kind];
+  return sum;
+}
+
+export const linkCapacity = (rack: Rack): number => (linkOf(rack) === 0 ? NET.boxLink : NET.switchLink);
+
+export function uplinkGbps(room: Room, switchId: number): number {
+  return room.racks.filter((r) => linkOf(r) === switchId).reduce((n, r) => n + rackGbps(r), 0);
+}
+
+// Is what a rack sends more than its cable, or its switch's uplink, can carry?
+export function isSlow(state: GameState, room: Room, rack: Rack): boolean {
+  const link = linkOf(rack);
+  if (link === null) return false;
+  const own = rackGbps(rack);
+  if (own > linkCapacity(rack) + 1e-9) return true;
+  return link !== 0 && own > 0 && uplinkGbps(room, link) > NET.uplink + 1e-9;
+}

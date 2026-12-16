@@ -92,9 +92,9 @@ const LANE_GAP = 0.4;
 // One cable per node, straight from the root: out of the side of the root facing
 // the node, along its own lane just above the node, then down into it. Nothing
 // is relayed, so a request only ever travels its destination's cable.
-export function buildDirect(root: Rect, nodes: Rect[]): CableNet {
+export function buildDirect(root: Rect, nodes: Rect[], lanes?: number[]): CableNet {
   const routes = nodes.map((node, i): Pt[] => {
-    const k = i % LANES;
+    const k = (lanes?.[i] ?? i) % LANES;
     const [cx, cy] = centre(node);
     const side = cx >= root.x + root.w / 2 ? 1 : -1;
     const x0 = side > 0 ? root.x + root.w : root.x;

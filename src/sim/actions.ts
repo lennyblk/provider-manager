@@ -1,12 +1,14 @@
 import { CONFIG } from "../data/config";
 import { CLIM, GRID_UPGRADE, RACK, SERVERS, type ServerKind } from "../data/equipment";
-import { climRect, contains, overlaps, rackRect, type Rect } from "./geometry";
+import { NET } from "../data/network";
+import { climRect, switchRect, contains, overlaps, rackRect, type Rect } from "./geometry";
+import { connect, linkOf, portsUsed } from "./network";
 import { canDraw, rackU } from "./power";
-import type { Clim, GameState, Rack, Refusal, Room } from "./state";
+import type { Clim, GameState, Rack, Refusal, Room, Switch } from "./state";
 
 export type { Refusal };
 export type ActionResult = { ok: true; id: number } | { ok: false; reason: Refusal };
-export type Placed = { kind: "rack"; rack: Rack } | { kind: "clim"; clim: Clim };
+export type Placed = { kind: "rack"; rack: Rack } | { kind: "clim"; clim: Clim } | { kind: "switch"; sw: Switch };
 
 const refused = (reason: Refusal): ActionResult => ({ ok: false, reason });
 
@@ -22,7 +24,8 @@ function taken(room: Room, a: Rect, ignore: Movable[] = []): boolean {
     (!skip("fixture", "net") && overlaps(a, room.net)) ||
     (!skip("fixture", "power") && overlaps(a, room.power)) ||
     room.racks.some((r) => !skip("rack", r.id) && overlaps(a, rackRect(r))) ||
-    room.clims.some((c) => !skip("clim", c.id) && overlaps(a, climRect(c)))
+    room.clims.some((c) => !skip("clim", c.id) && overlaps(a, climRect(c))) ||
+    room.switches.some((s) => !skip("switch", s.id) && overlaps(a, switchRect(s)))
   );
 }
 
@@ -36,19 +39,22 @@ export function fixtureAt(room: Room, px: number, py: number): Fixture | null {
 }
 
 // Anything on the floor the move tool can pick up.
-export type Movable = { kind: "fixture"; which: Fixture } | { kind: "rack"; id: number } | { kind: "clim"; id: number };
+export type Movable = { kind: "fixture"; which: Fixture } | { kind: "rack"; id: number } | { kind: "clim"; id: number } | { kind: "switch"; id: number };
+
+export const placedId = (p: Placed): number => (p.kind === "rack" ? p.rack.id : p.kind === "clim" ? p.clim.id : p.sw.id);
 
 export function movableAt(room: Room, px: number, py: number): Movable | null {
   const f = fixtureAt(room, px, py);
   if (f) return { kind: "fixture", which: f };
   const o = objectAt(room, px, py);
   if (!o) return null;
-  return o.kind === "rack" ? { kind: "rack", id: o.rack.id } : { kind: "clim", id: o.clim.id };
+  return { kind: o.kind, id: placedId(o) };
 }
 
 export function movableRect(room: Room, m: Movable): Rect | null {
   if (m.kind === "fixture") return room[m.which];
   if (m.kind === "rack") { const r = room.racks.find((x) => x.id === m.id); return r ? rackRect(r) : null; }
+  if (m.kind === "switch") { const s = room.switches.find((x) => x.id === m.id); return s ? switchRect(s) : null; }
   const c = room.clims.find((x) => x.id === m.id);
   return c ? climRect(c) : null;
 }
@@ -68,6 +74,7 @@ export function movablesIn(room: Room, zone: Rect): Movable[] {
   for (const which of ["net", "power"] as const) if (overlaps(zone, room[which])) out.push({ kind: "fixture", which });
   for (const r of room.racks) if (overlaps(zone, rackRect(r))) out.push({ kind: "rack", id: r.id });
   for (const c of room.clims) if (overlaps(zone, climRect(c))) out.push({ kind: "clim", id: c.id });
+  for (const s of room.switches) if (overlaps(zone, switchRect(s))) out.push({ kind: "switch", id: s.id });
   return out;
 }
 
@@ -96,7 +103,7 @@ export function moveGroup(room: Room, group: Movable[], dx: number, dy: number):
 function place(room: Room, m: Movable, x: number, y: number): void {
   if (m.kind === "fixture") room[m.which] = { ...room[m.which], x, y };
   else {
-    const it = (m.kind === "rack" ? room.racks : room.clims).find((o) => o.id === m.id)!;
+    const it = (m.kind === "rack" ? room.racks : m.kind === "clim" ? room.clims : room.switches).find((o) => o.id === m.id)!;
     it.x = x;
     it.y = y;
   }
@@ -116,6 +123,8 @@ export function objectAt(room: Room, px: number, py: number): Placed | null {
   if (rack) return { kind: "rack", rack };
   const clim = room.clims.find((c) => contains(climRect(c), px, py));
   if (clim) return { kind: "clim", clim };
+  const sw = room.switches.find((s) => contains(switchRect(s), px, py));
+  if (sw) return { kind: "switch", sw };
   return null;
 }
 
@@ -136,7 +145,9 @@ export function placeRack(state: GameState, room: Room, x: number, y: number): A
   const no = checkPlaceRack(state, room, x, y);
   if (no) return refused(no);
   const id = state.nextId++;
-  room.racks.push({ id, no: room.nextRackNo++, x, y, servers: [], hot: false });
+  // the box takes it while it has a port; past that, the player lays the cable
+  const link = portsUsed(room, 0) < NET.boxPorts ? 0 : null;
+  room.racks.push({ id, no: room.nextRackNo++, x, y, servers: [], hot: false, link });
   state.cash -= RACK.price;
   return { ok: true, id };
 }
@@ -151,6 +162,23 @@ export function placeClim(state: GameState, room: Room, x: number, y: number): A
   const id = state.nextId++;
   room.clims.push({ id, x, y, removedKw: 0 });
   state.cash -= CLIM.price;
+  return { ok: true, id };
+}
+
+export function checkPlaceSwitch(state: GameState, room: Room, x: number, y: number): Refusal | null {
+  return checkArea(state, room, { x, y, w: NET.switch.w, h: NET.switch.h }, 0, NET.switch.price);
+}
+
+// A switch plugs itself into the box; racks are then cabled to it by hand.
+export function placeSwitch(state: GameState, room: Room, x: number, y: number): ActionResult {
+  const no = checkPlaceSwitch(state, room, x, y);
+  if (no) return refused(no);
+  const id = state.nextId++;
+  const taken = new Set(room.switches.map((s) => s.no));
+  let n = 1;
+  while (taken.has(n)) n++;
+  room.switches.push({ id, no: n, x, y });
+  state.cash -= NET.switch.price;
   return { ok: true, id };
 }
 
@@ -193,6 +221,7 @@ export function buyGridUpgrade(state: GameState): ActionResult {
 
 export function refundOf(p: Placed): number {
   if (p.kind === "clim") return CLIM.price * CONFIG.refundRatio;
+  if (p.kind === "switch") return NET.switch.price * CONFIG.refundRatio;
   let price = RACK.price;
   for (const s of p.rack.servers) price += SERVERS[s.kind].price;
   return price * CONFIG.refundRatio;
@@ -203,6 +232,15 @@ export function demolishAt(state: GameState, room: Room, x: number, y: number): 
   if (!at) return false;
   state.cash += refundOf(at);
   if (at.kind === "rack") room.racks.splice(room.racks.indexOf(at.rack), 1);
-  else room.clims.splice(room.clims.indexOf(at.clim), 1);
+  else if (at.kind === "clim") room.clims.splice(room.clims.indexOf(at.clim), 1);
+  else {
+    room.switches.splice(room.switches.indexOf(at.sw), 1);
+    // its racks go back to the box while it has ports, the rest hang unplugged
+    for (const r of room.racks) {
+      if (linkOf(r) !== at.sw.id) continue;
+      r.link = null;
+      connect(room, r, 0);
+    }
+  }
   return true;
 }

@@ -1,5 +1,7 @@
 import { CONFIG } from "../data/config";
 import { CONTRACTS } from "../data/contracts";
+import { NET } from "../data/network";
+import { linkCapacity, linkOf, portsUsed, rackGbps, uplinkGbps } from "../sim/network";
 import { UPGRADES } from "../data/upgrades";
 import { CLIM, RACK, SERVERS } from "../data/equipment";
 import { fmtEur, fmtEurRate, fmtKw, fmtTemp, t } from "../i18n";
@@ -7,7 +9,7 @@ import { isThrottled, isWarm, rackTemp } from "../sim/heat";
 import { rentPerHour } from "../sim/contracts";
 import { soldServers, upkeepPerHour } from "../sim/upgrades";
 import { rackKw, rackU } from "../sim/power";
-import type { Clim, GameState, Rack, Room } from "../sim/state";
+import type { Clim, GameState, Rack, Room, Switch } from "../sim/state";
 import { itemKeys } from "./catalog";
 import { el, row } from "./dom";
 import { resolveSelection, roomSummary } from "./selection";
@@ -139,6 +141,8 @@ function rackCard(state: GameState, room: Room, rack: Rack, selected: number | n
     row(t("card.heat"), fmtKw(kw), kw > 0 ? "heat" : "hi"),
     row(t("card.temp"), fmtTemp(rackTemp(room, rack)), hot ? "alert" : warm ? "heat" : "hi"),
     row(t("card.state"), t(hot ? "card.throttled" : warm ? "card.warm" : "card.ok"), hot ? "alert" : warm ? "heat" : "cold"),
+    row(t("card.link"), linkName(room, rack), linkOf(rack) === null ? "alert" : "hi"),
+    ...(linkOf(rack) === null ? [] : [row(t("card.load"), fmtLoad(rackGbps(rack), linkCapacity(rack)), rack.slow ? "alert" : "hi")]),
     row(t("card.elec"), fmtEurRate(kw * CONFIG.kwhPrice)),
     row(t("card.earns"), fmtEurRate(earns), earns > 0 ? "cold" : "hi"),
   ];
@@ -173,6 +177,25 @@ function rackCard(state: GameState, room: Room, rack: Rack, selected: number | n
   view.append(...lines.reverse());
   out.push(view);
   return out;
+}
+
+const fmtLoad = (used: number, cap: number) => `${Math.round(used * 10) / 10} / ${cap} Gbit/s`;
+
+function linkName(room: Room, rack: Rack): string {
+  const link = linkOf(rack);
+  if (link === null) return t("card.unplugged");
+  if (link === 0) return t("card.linkBox");
+  return t("card.linkSwitch", { n: room.switches.find((s) => s.id === link)?.no ?? "?" });
+}
+
+function switchCard(room: Room, sw: Switch): HTMLElement[] {
+  const load = uplinkGbps(room, sw.id);
+  return [
+    el("div", "hi", t("card.linkSwitch", { n: sw.no })),
+    el("p", "desc", t("item.switch.desc")),
+    row(t("card.ports"), `${portsUsed(room, sw.id)} / ${NET.switchPorts}`),
+    row(t("card.uplink"), fmtLoad(load, NET.uplink), load > NET.uplink ? "alert" : "hi"),
+  ];
 }
 
 function climCard(clim: Clim): HTMLElement[] {
@@ -224,7 +247,7 @@ export function mountLeftPanel(
       const sel = section(t("panel.selected"));
       const target = resolveSelection(room, getSelected());
       if (!target) sel.append(el("p", "dim", t("panel.none")));
-      else sel.append(...(target.kind === "rack" ? rackCard(state, room, target.rack, getServer()) : climCard(target.clim)));
+      else sel.append(...(target.kind === "rack" ? rackCard(state, room, target.rack, getServer()) : target.kind === "clim" ? climCard(target.clim) : switchCard(room, target.sw)));
       next.append(sel, investments(state));
       if (next.innerHTML === last) return;
       last = next.innerHTML;

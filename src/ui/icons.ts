@@ -1,5 +1,7 @@
 // Geometric SVG icons, drawn with currentColor.
 export const ICONS = {
+  switch: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="8" width="19" height="8" rx="2"/><path d="M6 12h2M10 12h2M14 12h2M18 12h0.5"/></svg>',
+  cable: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="5" cy="6" r="2.2"/><circle cx="19" cy="18" r="2.2"/><path d="M7.2 6H12v12h4.8"/></svg>',
   pause: '<svg width="12" height="12" viewBox="0 0 12 12"><rect x="2" y="2" width="3" height="8" fill="currentColor"/><rect x="7" y="2" width="3" height="8" fill="currentColor"/></svg>',
   speed1: '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 2 L10 6 L3 10Z" fill="currentColor"/></svg>',
   speed4: '<svg width="16" height="12" viewBox="0 0 16 12"><path d="M1 2 L7 6 L1 10Z M8 2 L14 6 L8 10Z" fill="currentColor"/></svg>',
