@@ -50,9 +50,9 @@ export function airTemp(room: Room): number {
 // One game minute of heat: diffusion and leak to ambient, racks spread their
 // power over the cells they stand on, then each clim pulls heat from cells in
 // range, nearer cells harder, never more than its capacity.
-export function stepHeat(room: Room, heatwave = false, power = true): void {
+export function stepHeat(room: Room, heatwave = false, power = true, vented = false): void {
   const ambient = H.ambient + (heatwave ? EVENTS.heatwave.ambient : 0);
-  const leak = H.leak * (heatwave ? EVENTS.heatwave.leak : 1);
+  const leak = H.leak * (heatwave ? EVENTS.heatwave.leak : vented ? EVENTS.heatwave.airing.leak : 1);
   const { cw: w, ch: h, temp: T, scratch: N } = room;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {

@@ -28,3 +28,13 @@ test("the log says once that a rack is getting warm", () => {
   step(s);
   expect(s.log.filter((e) => e.code === "rack-warm").length).toBe(1);
 });
+
+test("the room airs out within the hour once a heat wave is over", () => {
+  const s = createGameState();
+  const room = s.site.rooms[0]!;
+  room.temp.fill(38);
+  s.event = { kind: "heatwave", startsAt: s.minute - 200, endsAt: s.minute + 1, contractId: null };
+  for (let i = 0; i < 61; i++) step(s);
+  expect(s.event).toBeUndefined();
+  expect(Math.max(...room.temp)).toBeLessThan(CONFIG.heat.warnC);
+});

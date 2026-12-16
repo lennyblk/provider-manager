@@ -17,7 +17,7 @@ import { GOALS } from "./sim/goals";
 import { announce, goalName } from "./ui/goals";
 import { haggle } from "./sim/contracts";
 import { connect, moveInRack, upgradeSwitch } from "./sim/network";
-import { filterAttack, powered, running as eventRunning } from "./sim/events";
+import { airing, filterAttack, powered, running as eventRunning } from "./sim/events";
 import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyFirewall, buyWatchdog, fireTech, hireTech } from "./sim/upgrades";
 import { rackRect } from "./sim/geometry";
 import { isTidy } from "./sim/contracts";
@@ -704,7 +704,7 @@ function frame(now: number): void {
   // the signing step never leaves the player waiting for an offer
   if (tour && !tour.already && STEPS[tour.step] === "sign") ensureOffer(state);
   if (tour && !menuOpen) aim(targetOf(STEPS[tour.step]!, state, tool));
-  drawRoom(ctx, room, cam);
+  drawRoom(ctx, room, cam, !eventRunning(state, "heatwave") && !airing(state));
   const under = hover ? objectAt(room, hover.x, hover.y) : null;
   const hoverId = under ? placedId(under) : null;
   const links = buildLinks(state, room, selectedId);

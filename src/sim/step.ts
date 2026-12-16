@@ -1,6 +1,6 @@
 import { CONFIG } from "../data/config";
 import { stepContracts } from "./contracts";
-import { powered, running, stepEvents } from "./events";
+import { airing, powered, running, stepEvents } from "./events";
 import { stepFaults } from "./faults";
 import { isThrottled, isWarm, stepHeat } from "./heat";
 import { stepGoals } from "./goals";
@@ -17,7 +17,7 @@ export function step(state: GameState): void {
   stepEvents(state);
   const power = powered(state);
   for (const room of state.site.rooms) {
-    stepHeat(room, running(state, "heatwave"), power);
+    stepHeat(room, running(state, "heatwave"), power, airing(state));
     for (const rack of room.racks) {
       const hot = isThrottled(room, rack);
       if (hot !== rack.hot) {

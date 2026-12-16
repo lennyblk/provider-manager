@@ -1,6 +1,5 @@
 import { CONFIG } from "../data/config";
 import { GRID_UPGRADE } from "../data/equipment";
-import { EVENTS } from "../data/events";
 import type { Rect } from "../sim/geometry";
 import { t } from "../i18n";
 import type { Room } from "../sim/state";
@@ -30,14 +29,8 @@ function paintHeat(room: Room): HTMLCanvasElement {
   const from = CONFIG.display.heatFromC;
   const throttle = CONFIG.heat.throttleC;
   const d = heatImage!.data;
-  // A heat wave warms the whole room, and the air takes long to cool down after
-  // it: only what stands out from the room's coldest spot is painted, so the
-  // floor does not stay yellow. Throttling itself still follows the real heat.
-  let coldest = Infinity;
-  for (const v of room.temp) if (v < coldest) coldest = v;
-  const offset = Math.min(EVENTS.heatwave.ambient, Math.max(0, coldest - CONFIG.heat.ambient));
   for (let i = 0; i < room.temp.length; i++) {
-    const temp = room.temp[i]! - offset;
+    const temp = room.temp[i]!;
     const hot = temp > throttle;
     const [r, g, b] = hot ? ALERT : HEAT;
     const a = temp <= from ? 0 : hot ? 0.35 : Math.min(0.45, ((temp - from) / (throttle - from)) * 0.45);
@@ -50,7 +43,9 @@ function paintHeat(room: Room): HTMLCanvasElement {
   return heatCanvas;
 }
 
-export function drawRoom(ctx: CanvasRenderingContext2D, room: Room, cam: Camera): void {
+// floorHeat false: a heat wave (or its end) warms everything, so colouring the
+// floor says nothing; the racks still show their own temperature.
+export function drawRoom(ctx: CanvasRenderingContext2D, room: Room, cam: Camera, floorHeat = true): void {
   const ds = DOT * cam.zoom;
   const [x0, y0] = toScreen(cam, 0, 0);
   const w = room.w * ds;
@@ -67,7 +62,7 @@ export function drawRoom(ctx: CanvasRenderingContext2D, room: Room, cam: Camera)
   ctx.clip();
   ctx.imageSmoothingEnabled = true;
   const cell = CONFIG.heatCell * ds;
-  ctx.drawImage(paintHeat(room), x0, y0, room.cw * cell, room.ch * cell);
+  if (floorHeat) ctx.drawImage(paintHeat(room), x0, y0, room.cw * cell, room.ch * cell);
   ctx.restore();
 
   // dots, only those on screen, thinned out when zoomed far out so they do not turn into noise

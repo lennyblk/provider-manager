@@ -14,6 +14,10 @@ export function running(state: GameState, kind: EventKind): boolean {
   return !!e && e.kind === kind && state.minute >= e.startsAt && state.minute < e.endsAt;
 }
 
+// The floor is still being vented after a heat wave.
+export const airing = (state: GameState): boolean =>
+  state.heatwaveOverAt !== undefined && state.minute < state.heatwaveOverAt + EVENTS.heatwave.airing.minutes;
+
 export function powered(state: GameState): boolean {
   return !running(state, "powercut") || state.minute < state.event!.startsAt + state.ups * EVENTS.upsMinutes;
 }
@@ -91,6 +95,7 @@ export function stepEvents(state: GameState): void {
       if (e.endsAt <= e.startsAt + state.ups * EVENTS.upsMinutes) state.stats.cutsHeld += 1;
       afterCut(state);
     }
+    if (e.kind === "heatwave") state.heatwaveOverAt = state.minute;
     delete state.event;
     pushLog(state, "event-end");
     state.nextEventAt = 0;

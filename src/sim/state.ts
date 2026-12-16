@@ -157,6 +157,7 @@ export interface GameState {
   ups: number; // battery sets owned
   antiDdos: boolean;
   event?: GameEvent;
+  heatwaveOverAt?: number; // the last heat wave ended then
   nextEventAt: number; // 0: not drawn yet
   goalsDone: string[];
   stats: { goodReplies: number; happyEnds: number; cleanMinutes: number; cutsHeld: number }; // for the goals
