@@ -6,7 +6,7 @@ import { rackU } from "../sim/power";
 import type { GameState, Rack } from "../sim/state";
 import type { Tool } from "./tool";
 
-export const STEPS = ["goal", "rack", "server", "clim", "power", "network", "sign", "serve", "place", "latency", "invest", "attack", "tools", "end"] as const;
+export const STEPS = ["goal", "rack", "server", "clim", "temp", "power", "network", "cabling", "offer", "sign", "serve", "place", "latency", "mails", "events", "attack", "invest", "tools", "end"] as const;
 export type Step = (typeof STEPS)[number];
 
 const room = (s: GameState) => s.site.rooms[0]!;
@@ -93,6 +93,15 @@ export function targetOf(step: Step, state: GameState, tool: Tool): Target | nul
     }
     case "place":
       return r.racks[0] ? { rect: rackRect(r.racks[0]), accent: "cold" } : null;
+    case "temp":
+      return r.racks[0] ? { rect: rackRect(r.racks[0]), accent: "heat" } : null;
+    case "cabling":
+      return { dom: ['#bottom .group.tools'], accent: "hi" };
+    case "offer":
+      return { dom: ["#right .offers"], accent: "cold" };
+    case "mails":
+    case "events":
+      return { dom: ["#right .messages", "#right"], accent: "heat" };
     case "network":
       return { dom: ['#bottom [data-item="switch"]'], accent: "hi" };
     case "latency":
