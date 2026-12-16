@@ -53,6 +53,7 @@ function gameSlots(): Record<string, string> {
     climCool: fmtKw(CLIM.coolKw),
     climKw: fmtKw(CLIM.kw),
     gridKw: fmtKw(GRID_UPGRADE.addKw),
+    boxPorts: String(NET.boxPorts),
     switchPorts: String(NET.switchPorts),
     switchLink: `${NET.switchLink} Gbit/s`,
     boxLink: `${NET.boxLink} Gbit/s`,

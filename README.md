@@ -12,13 +12,14 @@ A management game: you run a small hosting company. Build your server room, sign
 
 - **Server room**: racks, web, storage and compute servers, cooling, power. Too many kW or too much heat costs you.
 - **Contracts**: offers to accept, refuse or haggle. A contract kept in one rack pays more.
+- **Network**: a cable per rack, switches, bandwidth and latency; place and order your servers with care.
 - **Breakdowns**: clients write to you; find the machine, then restart it or replace the part.
-- **Events**: heatwave, power cut, DDoS attack, traffic spike.
+- **Events**: heatwave, power cut, DDoS attack (stopped by firewalls), traffic spike.
 - **Investments**: monitoring, auto restart, technicians, auto support, UPS, anti-DDoS.
 - **Goals**: 13 milestones with rewards.
 - **Game over**: cash below zero, or reputation down to 10%.
 
-English and French, a tutorial on the first game, autosave in your browser.
+English and French, a tutorial on the first game, saved to a file on your computer.
 
 ## Run it locally
 
@@ -37,6 +38,7 @@ Then open http://localhost:5173. With Docker: `docker compose up`.
 |---|---|
 | `S` / `Esc` | select |
 | `C` | move |
+| `V` | lay a cable |
 | `X` | demolish |
 | `Space` | pause |
 

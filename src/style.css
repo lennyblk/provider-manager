@@ -285,3 +285,6 @@ h2 { margin: 0 0 6px; font: inherit; }
 .unet { display: flex; gap: 6px; align-items: center; margin-top: 4px; width: 100%; }
 .unet span { flex: 1; }
 .unet .shift { padding: 0 8px; }
+.usub { flex-wrap: wrap; }
+.unet span { white-space: nowrap; }
+.unet .shift { width: auto; flex: none; }
