@@ -77,6 +77,7 @@ export const fr = {
   "msg.slow.2": "nos traitements prennent le double du temps, un souci ?",
   "rep.caught": "a nié un vrai problème",
   "rep.firm": "réponse juste",
+  "rep.haggle": "négociation ratée",
   "rep.ignored": "mail sans réponse",
   "log.mail-good": "a apprécié ta réponse",
   "log.mail-bad": "n'est pas content de ta réponse",

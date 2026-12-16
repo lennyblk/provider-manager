@@ -14,7 +14,7 @@ export const CONTRACTS = {
   penaltyRatio: 3, // a missing server costs this many times what it would earn
   breachHours: 24, // a client who leaves is owed this many hours of the contract
   tidyBonus: 0.1, // extra pay when a contract sits in as few racks as it can
-  haggle: { base: 0.1, perReputation: 0.8, raise: 1.15 }, // chance of a yes, and what it adds
+  haggle: { base: 0.1, perReputation: 0.8, raise: 1.15, repRefused: -3 }, // chance of a yes, what it adds, what a no costs
   throttledRatio: 0.5, // a server in a throttled rack earns this share
   rep: {
     perMissingHour: -4, // whole contract, like the satisfaction figures

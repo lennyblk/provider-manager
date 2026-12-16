@@ -164,7 +164,8 @@ export function hasSpare(state: GameState, kind: ServerKind): boolean {
   return allServers(state).some((x) => x.server.kind === kind && x.server.contractId === null && !x.server.fault);
 }
 
-// Asks for more money. A good reputation helps; a refusal loses the offer.
+// Asks for more money. A good reputation helps; a refusal
+// loses the offer and costs some of it.
 export function haggle(state: GameState, id: number): void {
   const o = state.offers.find((x) => x.id === id);
   if (!o || o.negotiated) return;
@@ -174,6 +175,7 @@ export function haggle(state: GameState, id: number): void {
     o.negotiated = true;
   } else {
     refuseOffer(state, id);
+    changeRep(state, CONTRACTS.haggle.repRefused, "haggle", o.client);
     pushLog(state, "offer-gone", o.id, o.client);
   }
 }

@@ -79,6 +79,7 @@ export const en: Record<Key, string> = {
   "msg.slow.2": "our jobs take twice as long, something wrong?",
   "rep.caught": "denied a real problem",
   "rep.firm": "right answer",
+  "rep.haggle": "haggling failed",
   "rep.ignored": "mail left unanswered",
   "log.mail-good": "liked your answer",
   "log.mail-bad": "is unhappy with your answer",

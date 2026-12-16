@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { CONFIG } from "../../src/data/config";
 import { CONTRACTS } from "../../src/data/contracts";
 import { EVENTS, RENT } from "../../src/data/events";
 import { addServer, placeRack } from "../../src/sim/actions";
@@ -81,7 +82,11 @@ test("haggling raises the price or loses the offer, once", () => {
     const s = createGameState(seed);
     s.offers.push({ id: 500, client: "veloce", kind: "web", count: 2, perHour: 30, days: 3, expiresAt: s.minute + 60 });
     haggle(s, 500);
-    if (s.offers.length === 0) { seen.add("gone"); continue; }
+    if (s.offers.length === 0) {
+      seen.add("gone");
+      expect(s.reputation).toBe(CONFIG.startReputation + CONTRACTS.haggle.repRefused);
+      continue;
+    }
     seen.add("raised");
     expect(s.offers[0]!.perHour).toBe(Math.round(30 * CONTRACTS.haggle.raise));
     haggle(s, 500);
