@@ -85,3 +85,23 @@ export function buildNetwork(root: Rect, nodes: Rect[]): CableNet {
   });
   return { segments, routes };
 }
+
+const LANES = 8;
+const LANE_GAP = 0.4;
+
+// One cable per node, straight from the root: out of the side of the root facing
+// the node, along its own lane just above the node, then down into it. Nothing
+// is relayed, so a request only ever travels its destination's cable.
+export function buildDirect(root: Rect, nodes: Rect[]): CableNet {
+  const routes = nodes.map((node, i): Pt[] => {
+    const k = i % LANES;
+    const [cx, cy] = centre(node);
+    const side = cx >= root.x + root.w / 2 ? 1 : -1;
+    const x0 = side > 0 ? root.x + root.w : root.x;
+    const y0 = root.y + ((k + 0.5) * root.h) / LANES;
+    const trunk = x0 + side * (0.6 + k * LANE_GAP);
+    const lane = node.y - 0.8 - k * LANE_GAP;
+    return [[x0, y0], [trunk, y0], [trunk, lane], [cx, lane], [cx, cy]];
+  });
+  return { segments: routes, routes };
+}

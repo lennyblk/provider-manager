@@ -1,12 +1,12 @@
 import { climRect, rackRect } from "../sim/geometry";
 import type { GameState, Rack, Room } from "../sim/state";
-import { buildNetwork, pathLength, pathPoint, type CableNet, type Pt } from "./cables";
+import { buildDirect, buildNetwork, pathLength, pathPoint, type CableNet, type Pt } from "./cables";
 import { DOT, toScreen, type Camera } from "./camera";
 import { SERVER_COLOR } from "./equipment";
 import { PALETTE as P } from "./palette";
 
-// Network cables run from the network box to every rack; power cables from the
-// cabinet to every rack and clim. Both are laid automatically.
+// Every rack has its own network cable from the network box; power cables are
+// chained from the cabinet to every rack and clim. Both are laid automatically.
 export interface Links {
   net: CableNet; // routes indexed like room.racks
   power: CableNet;
@@ -14,7 +14,7 @@ export interface Links {
 
 export function buildLinks(room: Room): Links {
   return {
-    net: buildNetwork(room.net, room.racks.map(rackRect)),
+    net: buildDirect(room.net, room.racks.map(rackRect)),
     power: buildNetwork(room.power, [...room.racks.map(rackRect), ...room.clims.map(climRect)]),
   };
 }

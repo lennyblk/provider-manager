@@ -39,3 +39,23 @@ test("the route to a node follows the tree from the root", async () => {
   expect(net.routes[1]).toEqual([[1, 1], [11, 1], [21, 1]]);
   expect(net.segments).toHaveLength(2);
 });
+
+test("each node has its own network cable, straight from the root", async () => {
+  const { buildDirect } = await import("../../src/render/cables");
+  const root = box(0, 10, 6, 8);
+  const a = box(20, 10, 8, 16), b = box(40, 10, 8, 16);
+  const net = buildDirect(root, [a, b]);
+  expect(net.segments).toEqual(net.routes);
+  const [ra, rb] = net.routes;
+  for (const [route, node] of [[ra!, a], [rb!, b]] as const) {
+    expect(route[0]![0]).toBe(6); // leaves the side of the root facing the node
+    expect(route.at(-1)).toEqual([node.x + 4, node.y + 8]);
+    for (let i = 1; i < route.length; i++) {
+      expect(route[i]![0] === route[i - 1]![0] || route[i]![1] === route[i - 1]![1]).toBe(true);
+    }
+  }
+  // the far cable runs above the near rack, in its own lane
+  const lane = (p: [number, number][]) => p.at(-2)![1];
+  expect(lane(rb!)).toBeLessThan(a.y);
+  expect(lane(rb!)).not.toBe(lane(ra!));
+});
