@@ -1,7 +1,8 @@
+import { linkActions } from "./actions";
 import { CONFIG } from "../data/config";
 import { CONTRACTS } from "../data/contracts";
 import { NET } from "../data/network";
-import { latencyMs, linkCapacity, linkOf, portsUsed, cableGbps, uplinkGbps } from "../sim/network";
+import { latencyMs, linkCapacity, linkOf, portsOf, portsUsed, uplinkCapacity, cableGbps, uplinkGbps } from "../sim/network";
 import { UPGRADES } from "../data/upgrades";
 import { CLIM, RACK, SERVERS } from "../data/equipment";
 import { fmtEur, fmtEurRate, fmtKw, fmtTemp, t } from "../i18n";
@@ -142,7 +143,9 @@ function rackCard(state: GameState, room: Room, rack: Rack, selected: number | n
     row(t("card.temp"), fmtTemp(rackTemp(room, rack)), hot ? "alert" : warm ? "heat" : "hi"),
     row(t("card.state"), t(hot ? "card.throttled" : warm ? "card.warm" : "card.ok"), hot ? "alert" : warm ? "heat" : "cold"),
     row(t("card.link"), linkName(room, rack), linkOf(rack) === null ? "alert" : "hi"),
-    ...(linkOf(rack) === null ? [] : [row(t("card.load"), fmtLoad(cableGbps(state, rack), linkCapacity(rack)), rack.slow ? "alert" : "hi")]),
+    ...(linkOf(rack) === null ? [] : [row(t("card.load"), fmtLoad(cableGbps(state, rack), linkCapacity(room, rack)), cableGbps(state, rack) > linkCapacity(room, rack) ? "alert" : "hi")]),
+    plugButtons(state, room, rack),
+    ...(rack.slow ? [el("p", "alert", t("card.slowHelp"))] : []),
     row(t("card.firewall"), t(rack.firewall ? "upg.on" : "card.none"), rack.firewall ? "cold" : "dim"),
     row(t("card.elec"), fmtEurRate(kw * CONFIG.kwhPrice)),
     row(t("card.earns"), fmtEurRate(earns), earns > 0 ? "cold" : "hi"),
@@ -204,13 +207,27 @@ function linkName(room: Room, rack: Rack): string {
   return t("card.linkSwitch", { n: room.switches.find((s) => s.id === link)?.no ?? "?" });
 }
 
+// Where else this rack's cable can go, with the free ports there.
+function plugButtons(state: GameState, room: Room, rack: Rack): HTMLElement {
+  const box = el("div", "plugs");
+  for (const a of linkActions(state, room, rack)) {
+    const b = el("button", "", a.label);
+    b.type = "button";
+    b.disabled = !!a.disabled;
+    b.dataset.plug = a.id.slice("link:".length);
+    box.append(b);
+  }
+  return box;
+}
+
 function switchCard(state: GameState, room: Room, sw: Switch): HTMLElement[] {
   const load = uplinkGbps(state, room, sw.id);
   return [
     el("div", "hi", t("card.linkSwitch", { n: sw.no })),
     el("p", "desc", t("item.switch.desc")),
-    row(t("card.ports"), `${portsUsed(room, sw.id)} / ${NET.switchPorts}`),
-    row(t("card.uplink"), fmtLoad(load, NET.uplink), load > NET.uplink ? "alert" : "hi"),
+    row(t("card.ports"), `${portsUsed(room, sw.id)} / ${portsOf(room, sw.id)}`),
+    row(t("card.uplink"), fmtLoad(load, uplinkCapacity(sw)), load > uplinkCapacity(sw) ? "alert" : "hi"),
+    ...(load > uplinkCapacity(sw) ? [el("p", "alert", t("card.uplinkFull"))] : []),
   ];
 }
 
@@ -241,11 +258,14 @@ export function mountLeftPanel(
   onPick: (serverId: number) => void,
   onBuy: (what: Upgrade) => void,
   onShift: (serverId: number, by: 1 | -1) => void,
+  onPlug: (target: number) => void,
 ): { update(): void } {
   // mousedown, not click: the panel is rebuilt several times a second and a
   // click whose press and release land on two different builds is lost.
   // Assigned, not added: this element outlives a remount (new game, language).
   root.onmousedown = (e) => {
+    const plug = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-plug]");
+    if (plug && !plug.disabled && e.button === 0) return onPlug(Number(plug.dataset.plug));
     const shift = (e.target as HTMLElement).closest<HTMLElement>("[data-shift]");
     if (shift && e.button === 0) return onShift(Number(shift.dataset.server), Number(shift.dataset.shift) as 1 | -1);
     const picked = (e.target as HTMLElement).closest<HTMLElement>("[data-pick]");

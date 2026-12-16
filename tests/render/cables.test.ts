@@ -40,22 +40,15 @@ test("the route to a node follows the tree from the root", async () => {
   expect(net.segments).toHaveLength(2);
 });
 
-test("each node has its own network cable, straight from the root", async () => {
-  const { buildDirect } = await import("../../src/render/cables");
+test("racks in a row share their source's rail, two sources never do", async () => {
+  const { railPath } = await import("../../src/render/cables");
   const root = box(0, 10, 6, 8);
-  const a = box(20, 10, 8, 16), b = box(40, 10, 8, 16);
-  const net = buildDirect(root, [a, b]);
-  expect(net.segments).toEqual(net.routes);
-  const [ra, rb] = net.routes;
-  for (const [route, node] of [[ra!, a], [rb!, b]] as const) {
-    expect(route[0]![0]).toBe(6); // leaves the side of the root facing the node
-    expect(route.at(-1)).toEqual([node.x + 4, node.y + 8]);
-    for (let i = 1; i < route.length; i++) {
-      expect(route[i]![0] === route[i - 1]![0] || route[i]![1] === route[i - 1]![1]).toBe(true);
-    }
-  }
-  // the far cable runs above the near rack, in its own lane
-  const lane = (p: [number, number][]) => p.at(-2)![1];
-  expect(lane(rb!)).toBeLessThan(a.y);
-  expect(lane(rb!)).not.toBe(lane(ra!));
+  const a = box(20, 30, 8, 16), b = box(40, 30, 8, 16);
+  const rail = (p: [number, number][]) => p[2]![1];
+  const ra = railPath(root, a, 0), rb = railPath(root, b, 0), other = railPath(root, b, 1);
+  expect(rail(ra)).toBe(rail(rb));
+  expect(rail(other)).not.toBe(rail(rb));
+  expect(rail(ra)).toBeLessThan(a.y);
+  expect(rb.at(-1)).toEqual([b.x + 4, b.y]); // plugs into the top of the rack
+  for (let i = 1; i < rb.length; i++) expect(rb[i]![0] === rb[i - 1]![0] || rb[i]![1] === rb[i - 1]![1]).toBe(true);
 });

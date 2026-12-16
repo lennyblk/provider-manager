@@ -2,19 +2,30 @@ import { SERVERS } from "../data/equipment";
 import { NET } from "../data/network";
 import { floodGbps } from "./events";
 import { rackRect, switchRect, type Rect } from "./geometry";
-import type { GameState, Rack, Refusal, Room } from "./state";
+import type { GameState, Rack, Refusal, Room, Switch } from "./state";
 
 // Where a rack's cable goes: 0 for the network box, a switch's id, or null when
 // unplugged. Saves made before cabling have no value: the box.
 export const linkOf = (r: Rack): number | null => (r.link === undefined ? 0 : r.link);
 
-export const portsOf = (target: number): number => (target === 0 ? NET.boxPorts : NET.switchPorts);
+const switchOf = (room: Room, target: number | null) => room.switches.find((s) => s.id === target);
+export const portsOf = (room: Room, target: number): number =>
+  target === 0 ? NET.boxPorts : switchOf(room, target)?.upgraded ? NET.upgrade.ports : NET.switchPorts;
+export const uplinkCapacity = (sw: Switch): number => (sw.upgraded ? NET.upgrade.uplink : NET.uplink);
 export const portsUsed = (room: Room, target: number): number => room.racks.filter((r) => linkOf(r) === target).length;
+
+export function upgradeSwitch(state: GameState, sw: Switch): Refusal | null {
+  if (sw.upgraded) return null;
+  if (state.cash < NET.upgrade.price) return "cash";
+  state.cash -= NET.upgrade.price;
+  sw.upgraded = true;
+  return null;
+}
 
 // Plugs a rack into the box (0) or a switch, or unplugs it (null).
 export function connect(room: Room, rack: Rack, target: number | null): Refusal | null {
   if (linkOf(rack) === target) return null;
-  if (target !== null && portsUsed(room, target) >= portsOf(target)) return "no-port";
+  if (target !== null && portsUsed(room, target) >= portsOf(room, target)) return "no-port";
   rack.link = target;
   return null;
 }
@@ -26,7 +37,8 @@ export function rackGbps(rack: Rack): number {
   return sum;
 }
 
-export const linkCapacity = (rack: Rack): number => (linkOf(rack) === 0 ? NET.boxLink : NET.switchLink);
+export const linkCapacity = (room: Room, rack: Rack): number =>
+  linkOf(rack) === 0 ? NET.boxLink : switchOf(room, linkOf(rack))?.upgraded ? NET.upgrade.link : NET.switchLink;
 
 // What actually runs down a rack's cable: its clients' traffic and any attack.
 export const cableGbps = (state: GameState, rack: Rack): number => rackGbps(rack) + floodGbps(state, rack);
@@ -40,8 +52,8 @@ export function isSlow(state: GameState, room: Room, rack: Rack): boolean {
   const link = linkOf(rack);
   if (link === null) return false;
   const own = cableGbps(state, rack);
-  if (own > linkCapacity(rack) + 1e-9) return true;
-  return link !== 0 && own > 0 && uplinkGbps(state, room, link) > NET.uplink + 1e-9;
+  if (own > linkCapacity(room, rack) + 1e-9) return true;
+  return link !== 0 && own > 0 && uplinkGbps(state, room, link) > uplinkCapacity(switchOf(room, link)!) + 1e-9;
 }
 
 const centre = (r: Rect): [number, number] => [r.x + r.w / 2, r.y + r.h / 2];

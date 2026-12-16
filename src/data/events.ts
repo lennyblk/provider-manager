@@ -2,7 +2,7 @@
 export const RENT = { perHour: 30, perRackHour: 5, freeMinutes: 24 * 60 }; // the first day is free
 
 export const EVENTS = {
-  everyMinutes: [6 * 60, 14 * 60] as [number, number], // between two events
+  everyMinutes: [3 * 60, 7 * 60] as [number, number], // between two events
   // warning time before it starts, and how long it lasts
   heatwave: { lead: 120, lasts: [3 * 60, 5 * 60] as [number, number], ambient: 14, leak: 5 },
   powercut: { lead: 60, lasts: [30, 90] as [number, number], freezeChance: 0.2 },

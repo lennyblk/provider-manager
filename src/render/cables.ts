@@ -86,22 +86,27 @@ export function buildNetwork(root: Rect, nodes: Rect[]): CableNet {
   return { segments, routes };
 }
 
-const LANES = 8;
-const LANE_GAP = 0.4;
+// Network cables are laid as rails. Each source (the box, then each switch) has
+// its own trunk beside it and its own rail above a row of racks: cables going
+// the same way lie exactly on each other and only part to drop into their rack,
+// while two sources never share a line.
+export function railPath(from: Rect, to: Rect, source: number): Pt[] {
+  const [fx, fy] = centre(from);
+  const [tx] = centre(to);
+  const side = tx >= fx ? 1 : -1;
+  const x0 = side > 0 ? from.x + from.w : from.x;
+  const trunk = x0 + side * (1 + source);
+  const rail = to.y - 1.2 - source * 0.9;
+  return [[x0, fy], [trunk, fy], [trunk, rail], [tx, rail], [tx, to.y]];
+}
 
-// One cable per node, straight from the root: out of the side of the root facing
-// the node, along its own lane just above the node, then down into it. Nothing
-// is relayed, so a request only ever travels its destination's cable.
-export function buildDirect(root: Rect, nodes: Rect[], lanes?: number[]): CableNet {
-  const routes = nodes.map((node, i): Pt[] => {
-    const k = (lanes?.[i] ?? i) % LANES;
-    const [cx, cy] = centre(node);
-    const side = cx >= root.x + root.w / 2 ? 1 : -1;
-    const x0 = side > 0 ? root.x + root.w : root.x;
-    const y0 = root.y + ((k + 0.5) * root.h) / LANES;
-    const trunk = x0 + side * (0.6 + k * LANE_GAP);
-    const lane = node.y - 0.8 - k * LANE_GAP;
-    return [[x0, y0], [trunk, y0], [trunk, lane], [cx, lane], [cx, cy]];
-  });
-  return { segments: routes, routes };
+// The thick cable from the box to a switch.
+export function uplinkPath(box: Rect, sw: Rect, index: number): Pt[] {
+  const [bx, by] = centre(box);
+  const [sx, sy] = centre(sw);
+  const side = sx >= bx ? 1 : -1;
+  const x0 = side > 0 ? box.x + box.w : box.x;
+  const y0 = by + 1 + index;
+  const trunk = x0 + side * (0.6 + index * 0.8);
+  return [[x0, y0], [trunk, y0], [trunk, sy], [side > 0 ? sw.x : sw.x + sw.w, sy]];
 }

@@ -288,3 +288,10 @@ h2 { margin: 0 0 6px; font: inherit; }
 .usub { flex-wrap: wrap; }
 .unet span { white-space: nowrap; }
 .unet .shift { width: auto; flex: none; }
+
+#guide { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.75); }
+.guidebox { max-width: 640px; max-height: 88vh; overflow-y: auto; padding: 20px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.guidebox pre { white-space: pre-wrap; font: inherit; line-height: 1.5; }
+.plugs { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.guidebox button, .plugs button { font: inherit; color: var(--txt); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.plugs button:disabled { opacity: 0.4; cursor: default; }

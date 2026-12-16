@@ -4,11 +4,12 @@ import { NET } from "../data/network";
 import { FAULTS } from "../data/faults";
 import { UPGRADES } from "../data/upgrades";
 import { fmtEur, t } from "../i18n";
-import type { Clim, GameState, Rack, Server } from "../sim/state";
+import { linkOf, portsOf, portsUsed, uplinkCapacity, uplinkGbps } from "../sim/network";
+import type { Clim, GameState, Rack, Room, Server, Switch } from "../sim/state";
 import { soldServers } from "../sim/upgrades";
 
 export interface Action {
-  id: "reboot" | "replace" | "move" | "remove" | "repair" | "cancel" | "watchdog" | "firewall";
+  id: "reboot" | "replace" | "move" | "remove" | "repair" | "cancel" | "watchdog" | "firewall" | "upgrade" | `link:${number}`;
   label: string;
   disabled?: boolean;
 }
@@ -31,6 +32,25 @@ function watchdog(state: GameState, rack: Rack | null): Action[] {
 function firewall(rack: Rack | null): Action[] {
   if (!rack || rack.firewall) return [];
   return [{ id: "firewall", label: `${t("action.firewall")} · ${fmtEur(NET.firewallPrice)}` }];
+}
+
+// One button per other place the rack can be plugged into, with its free ports.
+export function linkActions(state: GameState, room: Room, rack: Rack): Action[] {
+  return [0, ...room.switches.map((s) => s.id)]
+    .filter((target) => target !== linkOf(rack))
+    .map((target) => {
+      const sw = room.switches.find((s) => s.id === target);
+      const name = sw ? t("card.linkSwitch", { n: sw.no }) : t("card.linkBox");
+      const used = portsUsed(room, target);
+      const ports = portsOf(room, target);
+      const load = sw ? ` · ${Math.round(uplinkGbps(state, room, sw.id))}/${uplinkCapacity(sw)}` : "";
+      return { id: `link:${target}`, label: `${t("action.plug")} ${name} (${used}/${ports}${load})`, disabled: used >= ports };
+    });
+}
+
+export function switchActions(sw: Switch): Action[] {
+  const u = NET.upgrade;
+  return sw.upgraded ? [] : [{ id: "upgrade", label: `${t("action.upgrade")} ${u.uplink} Gbit/s, ${u.ports} ${t("card.ports")} · ${fmtEur(u.price)}` }];
 }
 
 // What can be ordered on the selected server or clim, shown beside the tools.

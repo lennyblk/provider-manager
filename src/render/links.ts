@@ -1,9 +1,8 @@
-import { NET } from "../data/network";
 import { climRect, rackRect, switchRect, type Rect } from "../sim/geometry";
 import { floodGbps } from "../sim/events";
-import { linkOf, uplinkGbps } from "../sim/network";
+import { cableGbps, linkCapacity, linkOf, uplinkCapacity, uplinkGbps } from "../sim/network";
 import type { GameState, Rack, Room } from "../sim/state";
-import { buildDirect, buildNetwork, pathLength, pathPoint, type CableNet, type Pt } from "./cables";
+import { buildNetwork, railPath, uplinkPath, pathLength, pathPoint, type CableNet, type Pt } from "./cables";
 import { DOT, toScreen, type Camera } from "./camera";
 import { SERVER_COLOR } from "./equipment";
 import { PALETTE as P } from "./palette";
@@ -11,26 +10,34 @@ import { PALETTE as P } from "./palette";
 // Every rack has its own network cable, from the network box or from its switch
 // (itself cabled to the box); power cables are chained from the cabinet to every
 // rack and clim.
+interface Cable {
+  path: Pt[];
+  kind: "rack" | "uplink";
+  full: boolean; // asked for more than it carries: this is the bottleneck
+  lit: boolean; // belongs to what is selected
+}
+
 export interface Links {
-  cables: { path: Pt[]; slow: boolean }[]; // network cables to draw
+  cables: Cable[];
   routes: (Pt[] | null)[]; // indexed like room.racks: from the box to the rack, null when unplugged
   power: CableNet;
 }
 
-export function buildLinks(state: GameState, room: Room): Links {
-  const cables: Links["cables"] = [];
+export function buildLinks(state: GameState, room: Room, selected: number | null = null): Links {
+  const cables: Cable[] = [];
   const uplinks = new Map<number, Pt[]>();
   room.switches.forEach((sw, i) => {
-    const path = buildDirect(room.net, [switchRect(sw)], [i]).routes[0]!;
+    const path = uplinkPath(room.net, switchRect(sw), i);
     uplinks.set(sw.id, path);
-    cables.push({ path, slow: uplinkGbps(state, room, sw.id) > NET.uplink });
+    cables.push({ path, kind: "uplink", full: uplinkGbps(state, room, sw.id) > uplinkCapacity(sw), lit: sw.id === selected });
   });
-  const routes = room.racks.map((rack, i) => {
+  const routes = room.racks.map((rack) => {
     const link = linkOf(rack);
     if (link === null) return null;
-    const sw = room.switches.find((s) => s.id === link);
-    const path = buildDirect(sw ? switchRect(sw) : room.net, [rackRect(rack)], [i]).routes[0]!;
-    cables.push({ path, slow: !!rack.slow });
+    const i = room.switches.findIndex((s) => s.id === link);
+    const sw = room.switches[i];
+    const path = railPath(sw ? switchRect(sw) : room.net, rackRect(rack), i + 1);
+    cables.push({ path, kind: "rack", full: cableGbps(state, rack) > linkCapacity(room, rack), lit: rack.id === selected || link === selected });
     return sw ? [...uplinks.get(sw.id)!, ...path] : path;
   });
   return { cables, routes, power: buildNetwork(room.power, [...room.racks.map(rackRect), ...room.clims.map(climRect)]) };
@@ -47,29 +54,40 @@ export function drawCableHint(ctx: CanvasRenderingContext2D, cam: Camera, from: 
 }
 
 function stroke(ctx: CanvasRenderingContext2D, cam: Camera, path: Pt[], shift: number): void {
+  const pts = path.map(([x, y]) => toScreen(cam, x + shift, y + shift));
+  const bend = 0.8 * DOT * cam.zoom;
   ctx.beginPath();
-  path.forEach(([x, y], i) => {
-    const [sx, sy] = toScreen(cam, x + shift, y + shift);
-    if (i === 0) ctx.moveTo(sx, sy);
-    else ctx.lineTo(sx, sy);
-  });
+  ctx.moveTo(...pts[0]!);
+  for (let i = 1; i < pts.length - 1; i++) ctx.arcTo(...pts[i]!, ...pts[i + 1]!, bend);
+  ctx.lineTo(...pts[pts.length - 1]!);
   ctx.stroke();
 }
 
 // Drawn under the equipment, so cables seem to run below the cards.
 export function drawLinks(ctx: CanvasRenderingContext2D, cam: Camera, links: Links): void {
   ctx.lineJoin = "round";
+  ctx.lineCap = "round";
   ctx.lineWidth = Math.max(1, 1.5 * cam.zoom);
   ctx.strokeStyle = P.heat;
-  ctx.globalAlpha = 0.35;
+  ctx.globalAlpha = 0.25;
   for (const s of links.power.segments) stroke(ctx, cam, s, 0.6); // power runs beside the network
-  ctx.globalAlpha = 0.8;
-  ctx.lineWidth = Math.max(1.5, 2.5 * cam.zoom);
-  for (const c of links.cables) {
-    ctx.strokeStyle = c.slow ? P.alert : P.line2;
+  ctx.globalAlpha = 1;
+  // plain first, then the selected ones, then the bottlenecks on top of shared rails
+  const rank = (c: Cable) => (c.full ? 2 : c.lit ? 1 : 0);
+  for (const c of [...links.cables].sort((a, b) => rank(a) - rank(b))) {
+    const width = c.kind === "uplink" ? 6 : 3;
+    ctx.lineWidth = Math.max(1.5, width * cam.zoom);
+    ctx.strokeStyle = c.full ? P.alert : c.lit ? P.cold : P.line2;
     stroke(ctx, cam, c.path, 0);
   }
-  ctx.globalAlpha = 1;
+  // the plug in the top of each rack
+  const u = DOT * cam.zoom;
+  for (const c of links.cables) {
+    if (c.kind !== "rack") continue;
+    const [x, y] = toScreen(cam, ...c.path[c.path.length - 1]!);
+    ctx.fillStyle = c.full ? P.alert : c.lit ? P.cold : P.dim;
+    ctx.fillRect(x - 0.6 * u, y - 0.45 * u, 1.2 * u, 0.45 * u);
+  }
 }
 
 // Requests: dots running from the network box to the servers that answer them.

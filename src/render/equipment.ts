@@ -1,5 +1,5 @@
 import { NET } from "../data/network";
-import { linkOf, portsUsed, uplinkGbps } from "../sim/network";
+import { linkOf, portsOf, portsUsed, uplinkCapacity, uplinkGbps } from "../sim/network";
 import { CLIM, RACK, SERVERS, type ServerKind } from "../data/equipment";
 import { fmtKw, fmtTemp, t } from "../i18n";
 import { objectAt, type Refusal } from "../sim/actions";
@@ -286,7 +286,7 @@ export type Clients = Map<number, { client: string; no: number; grouped?: boolea
 
 function drawSwitch(ctx: CanvasRenderingContext2D, game: GameState, room: Room, sw: Switch, cam: Camera, state: "none" | "hover" | "selected"): void {
   const [x, y, w, h] = box(cam, switchRect(sw), 0.15);
-  const full = uplinkGbps(game, room, sw.id) > NET.uplink;
+  const full = uplinkGbps(game, room, sw.id) > uplinkCapacity(sw);
   roundRect(ctx, x, y, w, h, 5 * cam.zoom);
   ctx.fillStyle = P.panel;
   ctx.fill();
@@ -298,9 +298,9 @@ function drawSwitch(ctx: CanvasRenderingContext2D, game: GameState, room: Room, 
   setFont(ctx, Math.max(8, fs - 1));
   ctx.textAlign = "center";
   ctx.fillStyle = P.txt;
-  fitText(ctx, `switch ${sw.no}`, x + w / 2, y + h * 0.35, w - 4);
+  fitText(ctx, `switch ${sw.no}${sw.upgraded ? " +" : ""}`, x + w / 2, y + h * 0.35, w - 4);
   ctx.fillStyle = full ? P.alert : P.dim;
-  fitText(ctx, `${portsUsed(room, sw.id)}/${NET.switchPorts}`, x + w / 2, y + h * 0.72, w - 4);
+  fitText(ctx, `${portsUsed(room, sw.id)}/${portsOf(room, sw.id)}`, x + w / 2, y + h * 0.72, w - 4);
   ctx.textAlign = "left";
 }
 

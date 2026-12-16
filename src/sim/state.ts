@@ -38,6 +38,7 @@ export interface Rack {
 export interface Switch {
   id: number;
   no: number; // number shown to the player
+  upgraded?: boolean;
   x: number;
   y: number;
 }

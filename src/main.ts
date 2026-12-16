@@ -16,12 +16,12 @@ import { replyMail } from "./sim/mails";
 import { GOALS } from "./sim/goals";
 import { announce, goalName } from "./ui/goals";
 import { haggle } from "./sim/contracts";
-import { connect, moveInRack } from "./sim/network";
+import { connect, moveInRack, upgradeSwitch } from "./sim/network";
 import { filterAttack, powered, running as eventRunning } from "./sim/events";
 import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyFirewall, buyWatchdog, fireTech, hireTech } from "./sim/upgrades";
 import { rackRect } from "./sim/geometry";
 import { isTidy } from "./sim/contracts";
-import { actionsFor, type Action, type ActionSet } from "./ui/actions";
+import { actionsFor, type Action, type ActionSet, switchActions } from "./ui/actions";
 import { showFirstHelp } from "./ui/firsthelp";
 import { deserialize, serialize } from "./sim/save";
 import { pushLog } from "./sim/log";
@@ -184,19 +184,22 @@ function selection(): { rack: Rack | null; server: Server | null; clim: Clim | n
 
 function actionSet(): ActionSet | null {
   const { rack, server, clim } = selection();
-  const list = actionsFor(state, rack, server, clim, carrying);
+  const sw = room.switches.find((s) => s.id === selectedId);
+  const list = sw ? switchActions(sw) : actionsFor(state, rack, server, clim, carrying);
   if (list.length === 0) return null;
   const contract = server && state.contracts.find((c) => c.id === server.contractId);
   const title = server
     ? `${t(`short.${server.kind}`)} · ${t("log.rackShort", { n: rack!.no })}${contract ? ` · #${contract.no}` : ""}`
-    : rack ? t("log.rack", { n: rack.no }) : t("item.clim.name");
+    : rack ? t("log.rack", { n: rack.no }) : sw ? t("card.linkSwitch", { n: sw.no }) : t("item.clim.name");
   return { title, list };
 }
 
 function act(id: Action["id"]): void {
   const { rack, server, clim } = selection();
   let refused = null;
-  if (id === "repair") refused = clim && repairClim(state, clim);
+  const sw = room.switches.find((s) => s.id === selectedId);
+  if (id === "upgrade") refused = sw ? upgradeSwitch(state, sw) : null;
+  else if (id === "repair") refused = clim && repairClim(state, clim);
   else if (id === "watchdog") refused = rack && buyWatchdog(state, rack);
   else if (id === "firewall") refused = rack && buyFirewall(state, rack);
   else if (rack && server) {
@@ -313,6 +316,12 @@ function mountUi(): void {
     (serverId, by) => {
       const rack = room.racks.find((r) => r.id === selectedId);
       if (rack) moveInRack(rack, serverId, by);
+      refresh();
+    },
+    (target) => {
+      const rack = room.racks.find((r) => r.id === selectedId);
+      const refused = rack ? connect(room, rack, target) : null;
+      if (refused) pushLog(state, refused);
       refresh();
     },
   );
@@ -698,7 +707,7 @@ function frame(now: number): void {
   drawRoom(ctx, room, cam);
   const under = hover ? objectAt(room, hover.x, hover.y) : null;
   const hoverId = under ? placedId(under) : null;
-  const links = buildLinks(state, room);
+  const links = buildLinks(state, room, selectedId);
   requests.update(dt, running, state, room, links);
   drawLinks(ctx, cam, links);
   requests.draw(ctx, cam, room);

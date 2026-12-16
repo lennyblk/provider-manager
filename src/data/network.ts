@@ -10,6 +10,7 @@ export const NET = {
   switchPorts: 6,
   uplink: 40, // cable from a switch to the box, shared by its racks
   switch: { price: 2500, w: 5, h: 3 },
+  upgrade: { price: 4000, ports: 8, uplink: 100, link: 25 }, // a better switch, in place
   ddosGbps: 30, // what an attack pours onto the cables of its target
   firewallPrice: 1500, // per rack: drops the flood before its cable
   slowEarns: 0.7, // a server answering slowly earns this share
