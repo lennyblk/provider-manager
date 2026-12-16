@@ -2,7 +2,7 @@ import { CONFIG } from "../data/config";
 import { stepContracts } from "./contracts";
 import { powered, running, stepEvents } from "./events";
 import { stepFaults } from "./faults";
-import { isThrottled, stepHeat } from "./heat";
+import { isThrottled, isWarm, stepHeat } from "./heat";
 import { stepGoals } from "./goals";
 import { pushLog } from "./log";
 import { stepMails } from "./mails";
@@ -23,6 +23,9 @@ export function step(state: GameState): void {
         rack.hot = hot;
         pushLog(state, hot ? "rack-hot" : "rack-ok", rack.no);
       }
+      const warm = isWarm(room, rack);
+      if (warm && !hot && !rack.warm) pushLog(state, "rack-warm", rack.no);
+      rack.warm = warm;
     }
   }
   if (power) state.cash -= (usedKw(state.site) * CONFIG.kwhPrice) / 60;

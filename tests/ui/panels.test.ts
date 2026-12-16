@@ -30,10 +30,10 @@ test("the hover card of a placed rack shows what it really draws and heats", () 
 
 test("a hot-rack log line names the rack by its number, without the 8U of the item name", () => {
   const line = logLine({ minute: 500, code: "rack-hot", ref: 17 });
-  expect(line.text).toBe("baie n°17 · au-dessus de 35 °C, bridée");
+  expect(line.text).toBe("baie n°17 · au-dessus de 32 °C, bridée");
   expect(line.cls).toBe("alert");
   setLang("en");
-  expect(logLine({ minute: 500, code: "rack-ok", ref: 3 }).text).toBe("rack #3 · back under 35 °C");
+  expect(logLine({ minute: 500, code: "rack-ok", ref: 3 }).text).toBe("rack #3 · back under 32 °C");
   expect(logLine({ minute: 500, code: "cash", ref: 0 })).toEqual({ text: "not enough cash", cls: "heat" });
   expect(logLine({ minute: 500, code: "contract-late", ref: 9, name: "veloce" })).toEqual({ text: "veloce · contract late, penalties", cls: "alert" });
   expect(logLine({ minute: 500, code: "contract-signed", ref: 9, name: "veloce" }).cls).toBe("cold");

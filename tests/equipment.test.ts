@@ -22,7 +22,7 @@ test("config holds the design's starting values", () => {
   expect(CONFIG.startReputation).toBe(50);
   expect(CONFIG.kwhPrice).toBe(0.6);
   expect(CONFIG.speeds).toEqual([0, 1, 4, 16]);
-  expect(CONFIG.heat).toEqual({ ambient: 24, start: 24, src: 0.9, diff: 0.12, leak: 0.003, pull: 0.3, climTarget: 18, throttleC: 35 });
+  expect(CONFIG.heat).toEqual({ ambient: 24, start: 24, src: 0.9, diff: 0.12, leak: 0.003, pull: 0.3, climTarget: 18, warnC: 27, throttleC: 32 });
 });
 
 test("display thresholds and timing live in config", () => {

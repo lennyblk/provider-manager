@@ -28,6 +28,7 @@ export interface Rack {
   y: number;
   servers: Server[];
   hot: boolean; // last known throttled state, to log only changes
+  warm?: boolean; // last known "getting warm" state, same use
   watchdog?: boolean; // hung servers reboot by themselves
 }
 
@@ -54,7 +55,7 @@ export interface Room {
   nextRackNo: number;
 }
 
-export type LogCode = Refusal | "rack-hot" | "rack-ok" | "offer-new" | "contract-signed" | "contract-late" | "contract-done" | "save-failed"
+export type LogCode = Refusal | "rack-warm" | "rack-hot" | "rack-ok" | "offer-new" | "contract-signed" | "contract-late" | "contract-done" | "save-failed"
   | "mail-good" | "mail-bad" | "server-freeze" | "server-part" | "server-fixed" | "clim-fault" | "clim-fixed" | "contract-down" | "contract-lost" | "offer-gone" | "event-heatwave" | "event-powercut" | "event-ddos" | "event-spike" | "event-end" | "goal-done";
 
 export type RepCause = "down" | "missing" | "hot" | "good" | "done" | "done-bad" | "lost" | "caught" | "firm" | "ignored" | "haggle";

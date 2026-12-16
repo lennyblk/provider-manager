@@ -52,6 +52,7 @@ function gameSlots(): Record<string, string> {
     climCool: fmtKw(CLIM.coolKw),
     climKw: fmtKw(CLIM.kw),
     gridKw: fmtKw(GRID_UPGRADE.addKw),
+    warn: `${fmt.kw.format(CONFIG.heat.warnC)} °C`,
     throttle: `${fmt.kw.format(CONFIG.heat.throttleC)} °C`,
     refund: fmtPct(CONFIG.refundRatio * 100),
     startKw: fmtKw(CONFIG.startCapKw),

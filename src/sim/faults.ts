@@ -26,7 +26,7 @@ export function stepFaults(state: GameState): void {
           continue;
         }
         if (server.contractId === null || !live.has(server.contractId)) continue;
-        const factor = ((rack.hot ? FAULTS.hotFactor : 1) * fleet) / 60;
+        const factor = ((rack.hot ? FAULTS.hotFactor : rack.warm ? FAULTS.warmFactor : 1) * fleet) / 60;
         const roll = random(state);
         if (roll >= (FAULTS.freezePerHour + FAULTS.partPerHour) * factor) continue;
         const kind = roll < FAULTS.freezePerHour * factor ? "freeze" : "part";

@@ -5,7 +5,8 @@ export const FAULTS = {
   freezePerHour: 1 / 200, // a server hangs: a reboot brings it back
   partPerHour: 1 / 800, // a disk or a power supply dies: it must be replaced
   climPerHour: 1 / 500,
-  hotFactor: 4, // servers in a throttled rack break this much more often
+  warmFactor: 2, // servers in a warm rack break this much more often
+  hotFactor: 5, // and in a throttled one
   rebootMinutes: 20,
   replaceMinutes: 60,
   climRepairMinutes: 90,

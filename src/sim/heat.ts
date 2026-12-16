@@ -33,6 +33,10 @@ export function areaTemp(room: Room, r: Rect): number {
 
 export const rackTemp = (room: Room, rack: Rack): number => areaTemp(room, rackRect(rack));
 
+export function isWarm(room: Room, rack: Rack): boolean {
+  return rackTemp(room, rack) > H.warnC;
+}
+
 export function isThrottled(room: Room, rack: Rack): boolean {
   return rackTemp(room, rack) > H.throttleC;
 }

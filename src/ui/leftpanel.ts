@@ -3,7 +3,7 @@ import { CONTRACTS } from "../data/contracts";
 import { UPGRADES } from "../data/upgrades";
 import { CLIM, RACK, SERVERS } from "../data/equipment";
 import { fmtEur, fmtEurRate, fmtKw, fmtTemp, t } from "../i18n";
-import { isThrottled, rackTemp } from "../sim/heat";
+import { isThrottled, isWarm, rackTemp } from "../sim/heat";
 import { rentPerHour } from "../sim/contracts";
 import { soldServers, upkeepPerHour } from "../sim/upgrades";
 import { rackKw, rackU } from "../sim/power";
@@ -123,6 +123,7 @@ function summary(state: GameState, room: Room): HTMLElement {
 function rackCard(state: GameState, room: Room, rack: Rack, selected: number | null): HTMLElement[] {
   const kw = rackKw(rack);
   const hot = isThrottled(room, rack);
+  const warm = !hot && isWarm(room, rack);
   const contractOf = (id: number | null) => (id === null ? undefined : state.contracts.find((c) => c.id === id));
   let earns = 0;
   for (const s of rack.servers) {
@@ -136,8 +137,8 @@ function rackCard(state: GameState, room: Room, rack: Rack, selected: number | n
     row(t("card.u"), `${used}U / ${RACK.u}U`),
     row(t("card.kw"), fmtKw(kw)),
     row(t("card.heat"), fmtKw(kw), kw > 0 ? "heat" : "hi"),
-    row(t("card.temp"), fmtTemp(rackTemp(room, rack)), hot ? "alert" : "hi"),
-    row(t("card.state"), t(hot ? "card.throttled" : "card.ok"), hot ? "alert" : "cold"),
+    row(t("card.temp"), fmtTemp(rackTemp(room, rack)), hot ? "alert" : warm ? "heat" : "hi"),
+    row(t("card.state"), t(hot ? "card.throttled" : warm ? "card.warm" : "card.ok"), hot ? "alert" : warm ? "heat" : "cold"),
     row(t("card.elec"), fmtEurRate(kw * CONFIG.kwhPrice)),
     row(t("card.earns"), fmtEurRate(earns), earns > 0 ? "cold" : "hi"),
   ];

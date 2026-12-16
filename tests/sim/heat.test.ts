@@ -107,12 +107,12 @@ test("heavy load with cooling settles without oscillating", () => {
   expect(Math.abs(after - before)).toBeLessThan(0.01);
 });
 
-test("exactly 35 °C is not throttled", () => {
+test("exactly 32 °C is not throttled", () => {
   const room = createRoom(1);
   const r = addRack(room, 40, 20, ["web"]);
-  room.temp.fill(35);
+  room.temp.fill(32);
   expect(isThrottled(room, r)).toBe(false);
-  room.temp.fill(35.01);
+  room.temp.fill(32.01);
   expect(isThrottled(room, r)).toBe(true);
 });
 

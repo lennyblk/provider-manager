@@ -2,7 +2,7 @@ import { CLIM, RACK, SERVERS, type ServerKind } from "../data/equipment";
 import { fmtKw, fmtTemp, t } from "../i18n";
 import { objectAt, type Refusal } from "../sim/actions";
 import { climRect, rackRect, type Rect } from "../sim/geometry";
-import { isThrottled, rackTemp } from "../sim/heat";
+import { isThrottled, isWarm, rackTemp } from "../sim/heat";
 import { rackKw, rackU } from "../sim/power";
 import type { Clim, Rack, Room } from "../sim/state";
 import { toolOrigin, type Tool } from "../ui/tool";
@@ -86,6 +86,7 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
   const ds = DOT * cam.zoom;
   const [x, y, w, h] = box(cam, rackRect(rack), 0.25);
   const hot = isThrottled(room, rack);
+  const warm = !hot && isWarm(room, rack);
   const fs = fontPx(cam);
   const text = fs >= 8;
   const pad = Math.max(2, ds * 0.35);
@@ -93,7 +94,7 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
   roundRect(ctx, x, y, w, h, 6 * cam.zoom);
   ctx.fillStyle = P.panel;
   ctx.fill();
-  ctx.strokeStyle = state === "selected" ? P.hi : hot ? P.alert : state === "hover" ? P.txt : P.line2;
+  ctx.strokeStyle = state === "selected" ? P.hi : hot ? P.alert : warm ? P.heat : state === "hover" ? P.txt : P.line2;
   ctx.lineWidth = state === "selected" ? 2 : 1;
   ctx.stroke();
   const sold = rack.servers.flatMap((s) => (s.contractId === null ? [] : [clients.get(s.contractId)]));
@@ -114,7 +115,7 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
     const auto = rack.watchdog ? " ↻" : "";
     pair(ctx, x + pad, x + w - pad, y + pad / 2 + fs / 2,
       [t("log.rack", { n: rack.no }), t("log.rackShort", { n: rack.no })], P.hi,
-      fmtTemp(temp), hot ? P.alert : P.heat);
+      hot || warm ? `⚠ ${fmtTemp(temp)}` : fmtTemp(temp), hot ? P.alert : warm ? P.heat : P.dim);
     pair(ctx, x + pad, x + w - pad, y + h - pad / 2 - fs / 2,
       [`${rackU(rack)}/${RACK.u}U${auto}`, `${rackU(rack)}U${auto}`], P.dim,
       fmtKw(rackKw(rack)), hot ? P.alert : P.dim);

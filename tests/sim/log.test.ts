@@ -18,7 +18,7 @@ test("an entry records the game minute, the code and the ref (0 by default)", ()
   expect(s.log).toEqual([{ minute: s.minute, code: "occupied", ref: 0 }]);
 });
 
-test("a rack crossing 35 °C is logged once, and once again when it cools down", () => {
+test("a rack crossing 32 °C is logged once, and once again when it cools down", () => {
   const s = createGameState();
   s.cash = 1e6;
   const room = s.site.rooms[0]!;

@@ -25,7 +25,8 @@ export const CONFIG = {
     leak: 0.003,
     pull: 0.3,
     climTarget: 18,
-    throttleC: 35,
+    warnC: 27, // the rack breaks down more
+    throttleC: 32, // and above this it also earns less
   },
   // UI panel sizes in CSS pixels; the player resizes them by dragging the gutters.
   panels: {
