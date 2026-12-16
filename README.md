@@ -50,3 +50,28 @@ npm run build
 ```
 
 TypeScript, Vite and Canvas 2D, no runtime dependencies. The simulation (`src/sim`) knows nothing about the display; the game's numbers live in `src/data`.
+
+## Contributing
+
+Pull requests are welcome: bug fixes, balance, new events or equipment, translations, UI. An issue with what you saw while playing helps just as much.
+
+1. Fork the repository and create a branch.
+2. `npm install`, then `npm run dev`.
+3. Before opening the pull request, `npm test` and `npm run build` must pass.
+4. Say what changes for the player. A screenshot or a short GIF helps for anything visible.
+
+For a large change, open an issue first so we can talk about it.
+
+Where things are:
+
+| To change | Look in |
+|---|---|
+| Prices, capacities, event frequency and other balance numbers | `src/data` |
+| Game rules | `src/sim`, with a test in `tests/sim` |
+| On-screen text | `src/i18n`: `fr.ts` and `en.ts` need the same keys |
+| Drawing of the room | `src/render` |
+| Panels, menus, tutorial | `src/ui` |
+
+## License
+
+[MIT](LICENSE)
