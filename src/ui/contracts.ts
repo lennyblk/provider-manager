@@ -27,6 +27,7 @@ function offerCard(state: GameState, o: Offer): HTMLElement {
   const profit = e.marginPerHour * o.days * 24 - e.buyCost;
   card.append(row(t("offer.profit"), fmtEur(profit), profit >= 0 ? "cold" : "alert"));
   if (e.paybackHours !== null) card.append(row(t("offer.payback"), `${Math.ceil(e.paybackHours)} h`));
+  if (o.maxMs !== undefined) card.append(row(t("offer.latency"), `≤ ${o.maxMs} ms`, "heat"));
   card.append(row(t("offer.expires"), fmtClock(o.expiresAt), "dim"));
   const actions = el("div", "cactions");
   const sign = el("button", "sign", t("offer.sign"));
@@ -61,6 +62,7 @@ function contractCard(state: GameState, c: Contract): HTMLElement {
           ? [t("contract.slow"), "heat"]
         : [t("contract.ok"), "cold"];
   const card = el("div", `ccard${c.late ? " late" : ""}`);
+  if (c.maxMs !== undefined) card.append(row(t("offer.latency"), `≤ ${c.maxMs} ms`, st.slow > 0 ? "heat" : "hi"));
   card.append(
     top,
     el("div", c.kind, `${c.count} × ${t(`short.${c.kind}`)}`),

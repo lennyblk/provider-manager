@@ -1,3 +1,4 @@
+import { NET } from "../../src/data/network";
 import { expect, test } from "vitest";
 import { CONTRACTS } from "../../src/data/contracts";
 import { FAULTS } from "../../src/data/faults";
@@ -145,5 +146,5 @@ test("some offers ask for 99.9 % and pay more", () => {
   const sla = offers.filter((o) => o.sla);
   expect(sla.length).toBeGreaterThan(20);
   expect(sla.length).toBeLessThan(120);
-  for (const o of sla) expect(o.perHour).toBe(Math.round(o.count * CONTRACTS.perServerHour[o.kind] * UPGRADES.sla.pay));
+  for (const o of sla) expect(o.perHour).toBe(Math.round(o.count * CONTRACTS.perServerHour[o.kind] * UPGRADES.sla.pay * (o.maxMs ? NET.demand.pay : 1)));
 });

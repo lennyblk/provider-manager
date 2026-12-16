@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { NET } from "../../src/data/network";
 import { addServer, demolishAt, placeRack, placeSwitch } from "../../src/sim/actions";
 import { contractStatus, signOffer } from "../../src/sim/contracts";
-import { connect, isSlow, linkOf } from "../../src/sim/network";
+import { connect, isSlow, latencyMs, linkOf, moveInRack } from "../../src/sim/network";
 import { createGameState, type GameState } from "../../src/sim/state";
 import { step } from "../../src/sim/step";
 
@@ -63,4 +63,32 @@ test("demolishing a switch moves its racks back to the box when it has room", ()
   connect(room, room.racks[0]!, sw.ok ? sw.id : -1);
   expect(demolishAt(s, room, 3, 31)).toBe(true);
   expect(linkOf(room.racks[0]!)).toBe(0);
+});
+
+test("latency grows with cable length, a switch hop and the servers stacked above", () => {
+  const s = racks(1);
+  const room = s.site.rooms[0]!;
+  const rack = room.racks[0]!;
+  addServer(s, room, 3, 3, "web");
+  addServer(s, room, 3, 3, "gpu");
+  const [web, gpu] = rack.servers;
+  // the top server is at the end of the cable
+  expect(latencyMs(room, rack, web!.id) - latencyMs(room, rack, gpu!.id)).toBeCloseTo(4 * NET.msPerU);
+  expect(moveInRack(rack, web!.id, 1)).toBe(true);
+  expect(rack.servers.map((x) => x.kind)).toEqual(["gpu", "web"]);
+  expect(moveInRack(rack, web!.id, 1)).toBe(false);
+  const near = latencyMs(room, rack, web!.id);
+  rack.y += 20;
+  expect(latencyMs(room, rack, web!.id)).not.toBeCloseTo(near);
+});
+
+test("a client asking for low latency is unhappy with a far server", () => {
+  const s = racks(1);
+  const room = s.site.rooms[0]!;
+  addServer(s, room, 3, 3, "web");
+  s.offers.push({ id: 900, client: "veloce", kind: "web", count: 1, perHour: 30, days: 30, expiresAt: s.minute + 60, maxMs: 1 });
+  signOffer(s, 900);
+  expect(contractStatus(s, s.contracts[0]!).slow).toBe(1);
+  s.contracts[0]!.maxMs = 100;
+  expect(contractStatus(s, s.contracts[0]!).slow).toBe(0);
 });

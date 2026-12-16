@@ -6,7 +6,7 @@ import { UPGRADES } from "../data/upgrades";
 import { RENT, EVENTS } from "../data/events";
 import { NET } from "../data/network";
 import { powered, running, silencedSince } from "./events";
-import { linkOf } from "./network";
+import { latencyMs, linkOf } from "./network";
 import { pushLog } from "./log";
 import { random } from "./random";
 import { usedKw } from "./power";
@@ -32,8 +32,12 @@ export function makeOffer(state: GameState): Offer {
   const client = pick(state, CONTRACTS.clients);
   const days = d0 + Math.floor(random(state) * (d1 - d0 + 1));
   const sla = random(state) < UPGRADES.sla.chance;
-  const perHour = Math.round(count * CONTRACTS.perServerHour[kind] * (sla ? UPGRADES.sla.pay : 1));
-  return { id, client, kind, count, perHour, days, expiresAt: state.minute + CONTRACTS.replyMinutes, sla };
+  const { chance, maxMs: [m0, m1], pay } = NET.demand;
+  const fast = kind === "web" && random(state) < chance;
+  const perHour = Math.round(count * CONTRACTS.perServerHour[kind] * (sla ? UPGRADES.sla.pay : 1) * (fast ? pay : 1));
+  const offer: Offer = { id, client, kind, count, perHour, days, expiresAt: state.minute + CONTRACTS.replyMinutes, sla };
+  if (fast) offer.maxMs = m0 + Math.floor(random(state) * (m1 - m0 + 1));
+  return offer;
 }
 
 function addOffer(state: GameState, o: Offer): void {
@@ -45,8 +49,10 @@ function addOffer(state: GameState, o: Offer): void {
 export function ensureOffer(state: GameState): void {
   if (state.offers.length > 0) return;
   const count = 2;
-  addOffer(state, { ...makeOffer(state), kind: "web", count, perHour: count * CONTRACTS.perServerHour.web, sla: false });
+  addOffer(state, { ...makeOffer(state), kind: "web", count, perHour: count * CONTRACTS.perServerHour.web, sla: false, maxMs: undefined });
 }
+
+const roomOf = (state: GameState, rack: Rack) => state.site.rooms.find((r) => r.racks.includes(rack))!;
 
 function allServers(state: GameState): { server: Server; rack: Rack }[] {
   const out: { server: Server; rack: Rack }[] = [];
@@ -136,7 +142,10 @@ export function contractStatus(state: GameState, c: Contract): ContractStatus {
   const overdue = broken.filter((x) => state.minute - (silenced ?? x.server.fault!.since) > tolerance).length;
   const down = [...broken, ...unplugged];
   const hot = working.filter((x) => x.rack.hot).length;
-  const slow = working.filter((x) => !x.rack.hot && x.rack.slow).length;
+  // too slow: a saturated cable, or further than the client accepts
+  const late = (x: { server: Server; rack: Rack }) =>
+    x.rack.slow || (c.maxMs !== undefined && latencyMs(roomOf(state, x.rack), x.rack, x.server.id) > c.maxMs);
+  const slow = working.filter((x) => !x.rack.hot && late(x)).length;
   const per = c.perHour / c.count;
   const inGrace = state.minute <= c.signedAt + CONTRACTS.graceMinutes;
   const missing = inGrace ? 0 : c.count - mine.length;

@@ -16,7 +16,7 @@ import { replyMail } from "./sim/mails";
 import { GOALS } from "./sim/goals";
 import { announce, goalName } from "./ui/goals";
 import { haggle } from "./sim/contracts";
-import { connect } from "./sim/network";
+import { connect, moveInRack } from "./sim/network";
 import { filterAttack, powered, running as eventRunning } from "./sim/events";
 import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyWatchdog, fireTech, hireTech } from "./sim/upgrades";
 import { rackRect } from "./sim/geometry";
@@ -307,6 +307,11 @@ function mountUi(): void {
       else if (what === "hire") refused = hireTech(state);
       else fireTech(state);
       if (refused) pushLog(state, refused);
+      refresh();
+    },
+    (serverId, by) => {
+      const rack = room.racks.find((r) => r.id === selectedId);
+      if (rack) moveInRack(rack, serverId, by);
       refresh();
     },
   );

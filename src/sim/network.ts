@@ -1,4 +1,6 @@
+import { SERVERS } from "../data/equipment";
 import { NET } from "../data/network";
+import { rackRect, switchRect, type Rect } from "./geometry";
 import type { GameState, Rack, Refusal, Room } from "./state";
 
 // Where a rack's cable goes: 0 for the network box, a switch's id, or null when
@@ -36,4 +38,27 @@ export function isSlow(state: GameState, room: Room, rack: Rack): boolean {
   const own = rackGbps(rack);
   if (own > linkCapacity(rack) + 1e-9) return true;
   return link !== 0 && own > 0 && uplinkGbps(room, link) > NET.uplink + 1e-9;
+}
+
+const centre = (r: Rect): [number, number] => [r.x + r.w / 2, r.y + r.h / 2];
+const dots = (a: Rect, b: Rect) => Math.abs(centre(a)[0] - centre(b)[0]) + Math.abs(centre(a)[1] - centre(b)[1]);
+
+// How long a server takes to answer: the cable from the box to its rack (through
+// its switch), then down the rack: the cable comes in at the top, so every U
+// stacked above the server is in the way.
+export function latencyMs(room: Room, rack: Rack, serverId: number): number {
+  const sw = room.switches.find((s) => s.id === rack.link);
+  const length = sw ? dots(room.net, switchRect(sw)) + dots(switchRect(sw), rackRect(rack)) : dots(room.net, rackRect(rack));
+  let above = 0;
+  for (let i = rack.servers.length - 1; i >= 0 && rack.servers[i]!.id !== serverId; i--) above += SERVERS[rack.servers[i]!.kind].u;
+  return length * NET.msPerDot + (sw ? NET.msPerHop : 0) + above * NET.msPerU;
+}
+
+// Swaps a server with its neighbour: by 1 is up, -1 is down.
+export function moveInRack(rack: Rack, serverId: number, by: 1 | -1): boolean {
+  const i = rack.servers.findIndex((s) => s.id === serverId);
+  const j = i + by;
+  if (i < 0 || j < 0 || j >= rack.servers.length) return false;
+  [rack.servers[i], rack.servers[j]] = [rack.servers[j]!, rack.servers[i]!];
+  return true;
 }

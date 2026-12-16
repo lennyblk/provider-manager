@@ -1,7 +1,7 @@
 import { CONFIG } from "../data/config";
 import { CONTRACTS } from "../data/contracts";
 import { NET } from "../data/network";
-import { linkCapacity, linkOf, portsUsed, rackGbps, uplinkGbps } from "../sim/network";
+import { latencyMs, linkCapacity, linkOf, portsUsed, rackGbps, uplinkGbps } from "../sim/network";
 import { UPGRADES } from "../data/upgrades";
 import { CLIM, RACK, SERVERS } from "../data/equipment";
 import { fmtEur, fmtEurRate, fmtKw, fmtTemp, t } from "../i18n";
@@ -165,6 +165,21 @@ function rackCard(state: GameState, room: Room, rack: Rack, selected: number | n
     b.dataset.rack = String(rack.id);
     b.dataset.server = String(s.id);
     sub.append(b);
+    if (linkOf(rack) !== null) {
+      const ms = latencyMs(room, rack, s.id);
+      const net = el("div", "unet");
+      const late = c?.maxMs !== undefined && ms > c.maxMs;
+      net.append(el("span", late ? "alert" : "dim", `${Math.round(ms * 10) / 10} ms${c?.maxMs !== undefined ? ` / ${c.maxMs}` : ""}`));
+      for (const [by, arrow, label] of [[1, "▲", "card.up"], [-1, "▼", "card.down"]] as const) {
+        const m = el("button", "shift", arrow);
+        m.type = "button";
+        m.title = t(label);
+        m.dataset.shift = String(by);
+        m.dataset.server = String(s.id);
+        net.append(m);
+      }
+      sub.append(net);
+    }
     if (s.fault) sub.prepend(el("span", "alert", t(`fault.${s.fault.kind}`)));
     line.append(sub);
     lines.push(line);
@@ -224,11 +239,14 @@ export function mountLeftPanel(
   getServer: () => number | null,
   onPick: (serverId: number) => void,
   onBuy: (what: Upgrade) => void,
+  onShift: (serverId: number, by: 1 | -1) => void,
 ): { update(): void } {
   // mousedown, not click: the panel is rebuilt several times a second and a
   // click whose press and release land on two different builds is lost.
   // Assigned, not added: this element outlives a remount (new game, language).
   root.onmousedown = (e) => {
+    const shift = (e.target as HTMLElement).closest<HTMLElement>("[data-shift]");
+    if (shift && e.button === 0) return onShift(Number(shift.dataset.server), Number(shift.dataset.shift) as 1 | -1);
     const picked = (e.target as HTMLElement).closest<HTMLElement>("[data-pick]");
     if (picked && !(e.target as HTMLElement).closest("button") && e.button === 0) return onPick(Number(picked.dataset.pick));
     const buy = (e.target as HTMLElement).closest<HTMLElement>("[data-buy]");

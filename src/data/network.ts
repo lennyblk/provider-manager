@@ -11,4 +11,10 @@ export const NET = {
   uplink: 40, // cable from a switch to the box, shared by its racks
   switch: { price: 2500, w: 5, h: 3 },
   slowEarns: 0.7, // a server answering slowly earns this share
+  // latency of a server: cable length, a switch in the way, U stacked above it
+  msPerDot: 0.25,
+  msPerHop: 2,
+  msPerU: 0.5,
+  // some web offers ask for a low latency and pay more for it
+  demand: { chance: 0.35, maxMs: [7, 10] as [number, number], pay: 1.25 },
 };

@@ -123,6 +123,7 @@ export interface Offer {
   days: number;
   expiresAt: number; // game minute
   negotiated?: boolean; // the price was already haggled
+  maxMs?: number; // asks for servers answering within this
   sla?: boolean; // asks for 99.9 %: pays more, punishes outages much harder
 }
 

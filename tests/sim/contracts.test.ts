@@ -1,3 +1,4 @@
+import { NET } from "../../src/data/network";
 import { expect, test } from "vitest";
 import { CONFIG } from "../../src/data/config";
 import { CONTRACTS } from "../../src/data/contracts";
@@ -30,7 +31,7 @@ test("offers are drawn from the data, sized by reputation, and paid per server",
     const [lo, hi] = CONTRACTS.count[o.kind];
     expect(o.count).toBeGreaterThanOrEqual(lo);
     expect(o.count).toBeLessThanOrEqual(hi);
-    expect(o.perHour).toBe(Math.round(o.count * CONTRACTS.perServerHour[o.kind] * (o.sla ? UPGRADES.sla.pay : 1)));
+    expect(o.perHour).toBe(Math.round(o.count * CONTRACTS.perServerHour[o.kind] * (o.sla ? UPGRADES.sla.pay : 1) * (o.maxMs ? NET.demand.pay : 1)));
     expect(o.days).toBeGreaterThanOrEqual(CONTRACTS.days[0]);
     expect(o.expiresAt).toBe(s.minute + CONTRACTS.replyMinutes);
   }

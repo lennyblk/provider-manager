@@ -281,3 +281,7 @@ h2 { margin: 0 0 6px; font: inherit; }
 .goal-bar > i { display: block; height: 100%; background: var(--cold); }
 .toasts { position: fixed; left: 50%; top: 52px; transform: translateX(-50%); z-index: 20; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
 .toast { padding: 10px 16px; color: var(--panel); background: var(--cold); border-radius: 6px; font-weight: 600; pointer-events: none; }
+
+.unet { display: flex; gap: 6px; align-items: center; margin-top: 4px; width: 100%; }
+.unet span { flex: 1; }
+.unet .shift { padding: 0 8px; }
