@@ -318,6 +318,16 @@ export function drawEquipment(
   for (const r of room.racks) drawRack(ctx, room, r, cam, stateOf(r.id), clients, picked);
   for (const c of room.clims) drawClim(ctx, c, cam, stateOf(c.id));
   if (game) for (const s of room.switches) drawSwitch(ctx, game, room, s, cam, stateOf(s.id));
+  // the selected switch's racks are framed, so its reach reads at a glance
+  if (room.switches.some((s) => s.id === selectedId)) {
+    for (const r of room.racks.filter((x) => linkOf(x) === selectedId)) {
+      const [x, y, w, h] = box(cam, rackRect(r), -0.3);
+      roundRect(ctx, x, y, w, h, 9 * cam.zoom);
+      ctx.strokeStyle = P.cold;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
   // a rack with servers and no cable serves nobody: seen from far out
   for (const r of room.racks) if (linkOf(r) === null) alarm(ctx, cam, rackRect(r), false);
   // a broken clim has no client to report it: it gets a mark visible from far out

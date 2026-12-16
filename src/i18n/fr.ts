@@ -269,6 +269,7 @@ export const fr = {
   "guide.stuck.text": "gros câble rouge : le switch est plein. améliore-le, ou sors une de ses baies vers un autre switch ou un port libre du boîtier.\ncâble fin rouge : la baie envoie trop. passe-la sur un switch, ou déplace des serveurs stockage.",
   "tuto.place.title": "où mettre quoi",
   "tuto.place.text": "une [cold|clim] entre deux baies. dans une baie, les serveurs d'un même client ensemble, et en [hi|haut] ceux qui veulent répondre vite (▲ dans la fiche). le stockage pèse lourd sur le câble : mélange-le. le menu a un [hi|guide] avec une salle type.",
+  "card.racks": "baies reliées",
   "item.clim.name": "clim",
   "item.clim.role": "retire la chaleur autour d'elle.",
   "item.clim.desc": "unité de refroidissement de salle (crac) : elle aspire l'air chaud et renvoie de l'air froid. ici, elle retire jusqu'à {climCool} de chaleur dans sa portée, plus fort près d'elle, et consomme {climKw}.",

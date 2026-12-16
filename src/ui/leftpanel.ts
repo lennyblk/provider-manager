@@ -226,6 +226,7 @@ function switchCard(state: GameState, room: Room, sw: Switch): HTMLElement[] {
     el("div", "hi", t("card.linkSwitch", { n: sw.no })),
     el("p", "desc", t("item.switch.desc")),
     row(t("card.ports"), `${portsUsed(room, sw.id)} / ${portsOf(room, sw.id)}`),
+    row(t("card.racks"), room.racks.filter((r) => linkOf(r) === sw.id).map((r) => t("log.rackShort", { n: r.no })).join(", ") || "-"),
     row(t("card.uplink"), fmtLoad(load, uplinkCapacity(sw)), load > uplinkCapacity(sw) ? "alert" : "hi"),
     ...(load > uplinkCapacity(sw) ? [el("p", "alert", t("card.uplinkFull"))] : []),
   ];

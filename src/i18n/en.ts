@@ -271,6 +271,7 @@ export const en: Record<Key, string> = {
   "guide.stuck.text": "thick cable red: the switch is full. upgrade it, or move one of its racks to another switch or a free port of the box.\nthin cable red: the rack sends too much. plug it into a switch, or move storage servers out.",
   "tuto.place.title": "what goes where",
   "tuto.place.text": "a [cold|cooling unit] between two racks. inside a rack, keep one client's servers together, and put at the [hi|top] those that must answer fast (▲ on the card). storage weighs on the cable: mix it. the menu has a [hi|guide] with a sample room.",
+  "card.racks": "racks plugged in",
   "item.clim.name": "cooling unit",
   "item.clim.role": "removes heat around it.",
   "item.clim.desc": "a room cooling unit (crac): it draws in hot air and blows back cold air. here it removes up to {climCool} of heat within its range, harder close by, and draws {climKw}.",

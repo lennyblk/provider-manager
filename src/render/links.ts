@@ -73,13 +73,17 @@ export function drawLinks(ctx: CanvasRenderingContext2D, cam: Camera, links: Lin
   for (const s of links.power.segments) stroke(ctx, cam, s, 0.6); // power runs beside the network
   ctx.globalAlpha = 1;
   // plain first, then the selected ones, then the bottlenecks on top of shared rails
+  const focus = links.cables.some((c) => c.lit);
   const rank = (c: Cable) => (c.full ? 2 : c.lit ? 1 : 0);
   for (const c of [...links.cables].sort((a, b) => rank(a) - rank(b))) {
     const width = c.kind === "uplink" ? 6 : 3;
     ctx.lineWidth = Math.max(1.5, width * cam.zoom);
     ctx.strokeStyle = c.full ? P.alert : c.lit ? P.cold : P.line2;
+    // with a switch or a rack selected, the other cables step back
+    ctx.globalAlpha = focus && !c.lit ? 0.18 : 1;
     stroke(ctx, cam, c.path, 0);
   }
+  ctx.globalAlpha = 1;
   // the plug in the top of each rack
   const u = DOT * cam.zoom;
   for (const c of links.cables) {
