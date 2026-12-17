@@ -309,6 +309,8 @@ export const en: Record<Key, string> = {
   "log.rack-hot": "above {throttle}, throttled",
   "log.rack-ok": "back under {throttle}",
   "card.price": "price",
+  "ghost.u": "+{u}U",
+  "ghost.noRoom": "{u}U: {free}U free",
   "card.u": "space",
   "card.kw": "draws",
   "card.heat": "heat",

@@ -2,7 +2,7 @@ import "./style.css";
 import { pickLang, setLang, t, type Lang, fmtEur } from "./i18n";
 import { advanceClock } from "./loop";
 import { clampCamera, DOT, pan, startCamera, toScreen, toWorld, wheelFactor, zoomAt, type Camera } from "./render/camera";
-import { drawEquipment, drawGhost, serverAt, type Clients } from "./render/equipment";
+import { drawEquipment, drawGhost, drawServerPreview, serverAt, type Clients } from "./render/equipment";
 import { PALETTE } from "./render/palette";
 import { buildLinks, drawCableHint, drawLinks, Requests } from "./render/links";
 import { drawFixtureGhost, drawFixtures, drawHeatwave, drawRoom, drawZone } from "./render/room";
@@ -733,7 +733,11 @@ function frame(now: number): void {
   if (carrying && hover) {
     const to = objectAt(room, hover.x, hover.y);
     const { server } = selection();
-    if (to?.kind === "rack" && server) drawFixtureGhost(ctx, cam, rackRect(to.rack), rackU(to.rack) + SERVERS[server.kind].u <= RACK.u && to.rack.id !== selectedId);
+    if (to?.kind === "rack" && server) {
+      const other = to.rack.id !== selectedId;
+      drawFixtureGhost(ctx, cam, rackRect(to.rack), rackU(to.rack) + SERVERS[server.kind].u <= RACK.u && other);
+      if (other) drawServerPreview(ctx, cam, to.rack, server.kind, true);
+    }
   }
   if (moving && hover) {
     const from = movableRect(room, moving.item);

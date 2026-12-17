@@ -307,6 +307,8 @@ export const fr = {
   "log.rack-hot": "au-dessus de {throttle}, bridée",
   "log.rack-ok": "revenue sous {throttle}",
   "card.price": "prix",
+  "ghost.u": "+{u}U",
+  "ghost.noRoom": "{u}U : {free}U libres",
   "card.u": "place",
   "card.kw": "consomme",
   "card.heat": "chaleur",

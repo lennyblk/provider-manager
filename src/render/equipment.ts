@@ -361,6 +361,10 @@ export function drawGhost(
     if (at?.kind === "rack") area = rackRect(at.rack);
   }
   if (!area) return;
+  if (tool.item === "web" || tool.item === "storage" || tool.item === "gpu") {
+    const at = objectAt(room, px, py);
+    if (at?.kind === "rack") drawServerPreview(ctx, cam, at.rack, tool.item, refusal === null);
+  }
   const [x, y, w, h] = box(cam, area, 0.15);
   roundRect(ctx, x, y, w, h, 6 * cam.zoom);
   ctx.strokeStyle = color;
@@ -369,4 +373,49 @@ export function drawGhost(
   ctx.stroke();
   ctx.setLineDash([]);
   if (tool.item === "clim") drawRange(ctx, cam, area);
+}
+
+// The room a server would take in a rack, drawn where it would go: on top of
+// the servers already there. When it does not fit, the free space left is
+// shown in alert instead, with how much is missing.
+export function drawServerPreview(ctx: CanvasRenderingContext2D, cam: Camera, rack: Rack, kind: ServerKind, ok: boolean): void {
+  const { sx, sy, sw, sh } = slotArea(cam, rack);
+  const inner = sh - 4;
+  const used = rackU(rack);
+  const u = SERVERS[kind].u;
+  const free = RACK.u - used;
+  const fits = u <= free;
+  const color = fits && ok ? SERVER_COLOR[kind] : P.alert;
+  const bottom = sy + 2 + inner * (1 - used / RACK.u);
+  const top = sy + 2 + inner * (1 - Math.min(RACK.u, used + u) / RACK.u);
+  const bh = bottom - top;
+  if (bh > 0) {
+    ctx.globalAlpha = 0.25 + 0.15 * Math.sin(performance.now() / 180);
+    ctx.fillStyle = color;
+    ctx.fillRect(sx + 2, top, sw - 4, bh);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(sx + 2.5, top + 0.5, sw - 5, Math.max(0, bh - 1));
+    ctx.setLineDash([]);
+  }
+  // the label sits in the band when there is room, otherwise on a dark tag at the well's top
+  const fs = Math.max(9, fontPx(cam));
+  setFont(ctx, fs);
+  const label = fits ? t("ghost.u", { u }) : t("ghost.noRoom", { u, free });
+  const lw = ctx.measureText(label).width;
+  const inside = bh >= fs + 2 && lw <= sw - 8;
+  const ly = inside ? top + bh / 2 : sy + fs / 2 + 4;
+  const lx = sx + sw / 2 - lw / 2;
+  if (!inside) {
+    roundRect(ctx, lx - 4, ly - fs / 2 - 3, lw + 8, fs + 6, 3);
+    ctx.fillStyle = P.bg;
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  ctx.fillStyle = inside ? P.hi : color;
+  ctx.fillText(label, lx, ly);
 }
