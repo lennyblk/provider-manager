@@ -653,24 +653,35 @@ function clientMarks(now: number): Clients {
   }));
 }
 
-// The first breakdown of a game is explained once, with the game paused.
+// Explained once, with the game paused: the first rack (without the tutorial,
+// which covers it) and the first breakdown.
 let help: ReturnType<typeof showFirstHelp> | null = null;
+let helpTarget = "";
 function firstHelp(): void {
   if (!help) {
-    if (state.faultSeen || tour || menuOpen || state.mails.length === 0) return;
-    state.faultSeen = true;
+    if (tour || menuOpen) return;
+    let kind: "rack" | "fault";
+    if (!state.rackSeen && state.contracts.length === 0 && state.site.rooms.some((r) => r.racks.length > 0)) {
+      kind = "rack";
+      state.rackSeen = true;
+      helpTarget = "#bottom .group.tools";
+    } else if (!state.faultSeen && state.mails.length > 0) {
+      kind = "fault";
+      state.faultSeen = true;
+      helpTarget = "#right .messages";
+    } else return;
     const resume = speed || 1;
     speed = 0;
-    help = showFirstHelp(() => {
+    help = showFirstHelp(kind, () => {
       help = null;
       speed = resume;
       refresh();
     });
     refresh();
   }
-  const message = document.querySelector("#right .messages");
-  if (message) {
-    const r = message.getBoundingClientRect();
+  const target = document.querySelector(helpTarget);
+  if (target) {
+    const r = target.getBoundingClientRect();
     help.place({ x: r.x, y: r.y, w: r.width, h: r.height });
   }
 }

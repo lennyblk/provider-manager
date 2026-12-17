@@ -1,3 +1,4 @@
+import { ensureOffer } from "./contracts";
 import { CONFIG } from "../data/config";
 import { CLIM, GRID_UPGRADE, RACK, SERVERS, type ServerKind } from "../data/equipment";
 import { NET } from "../data/network";
@@ -149,6 +150,8 @@ export function placeRack(state: GameState, room: Room, x: number, y: number): A
   const link = portsUsed(room, 0) < NET.boxPorts ? 0 : null;
   room.racks.push({ id, no: room.nextRackNo++, x, y, servers: [], hot: false, link });
   state.cash -= RACK.price;
+  // the first rack brings a client: without the tutorial nothing else starts the game
+  if (state.contracts.length === 0 && state.site.rooms.every((r) => r.racks.length === (r === room ? 1 : 0))) ensureOffer(state);
   return { ok: true, id };
 }
 

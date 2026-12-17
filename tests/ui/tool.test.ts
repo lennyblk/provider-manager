@@ -20,7 +20,7 @@ test("building a rack twice on one spot: done, then refused and logged", () => {
   expect(room.racks).toHaveLength(1);
   expect(applyTool(s, room, build("rack"), 20, 20)).toEqual({ type: "refused", reason: "occupied" });
   expect(room.racks).toHaveLength(1);
-  expect(s.log.map((e) => e.code)).toEqual(["occupied"]);
+  expect(s.log.map((e) => e.code)).toEqual(["offer-new", "occupied"]);
 });
 
 test("preview tells the refusal without changing anything", () => {

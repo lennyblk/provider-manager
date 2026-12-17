@@ -163,6 +163,7 @@ export interface GameState {
   stats: { goodReplies: number; happyEnds: number; cleanMinutes: number; cutsHeld: number }; // for the goals
   nextContractNo: number;
   faultSeen?: boolean; // the first-breakdown help has been shown
+  rackSeen?: boolean; // so has the first-rack one
   rng: number; // seed of the game's random numbers
   lastHour: { revenue: number; penalties: number }; // running € per hour, for display
 }

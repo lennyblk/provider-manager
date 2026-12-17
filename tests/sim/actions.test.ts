@@ -266,3 +266,14 @@ test("a group moves together by the same offset, or not at all", () => {
   expect(room.racks.slice(0, 2).map((r) => r.x)).toEqual([54, 60]);
   expect(moveGroup(room, group, -100, 0)).toBe("outside");
 });
+
+test("the first rack brings a small offer, so a game without the tutorial can start", () => {
+  const s = createGameState();
+  const room = s.site.rooms[0]!;
+  expect(s.offers).toHaveLength(0);
+  placeRack(s, room, 3, 4);
+  expect(s.offers).toMatchObject([{ kind: "web", count: 2 }]);
+  s.offers = [];
+  placeRack(s, room, 20, 4); // only the first one
+  expect(s.offers).toHaveLength(0);
+});

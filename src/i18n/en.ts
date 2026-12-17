@@ -99,6 +99,8 @@ export const en: Record<Key, string> = {
   "rep.ignored": "mail left unanswered",
   "log.mail-good": "liked your answer",
   "log.mail-bad": "is unhappy with your answer",
+  "help.rack.title": "plug your racks in",
+  "help.rack.text": "a rack serves its clients only once [hi|plugged into the network]: straight into the network box (4 ports, done for you while one is free), or into a [cold|switch] you place. to plug one: the [hi|cable] tool (v), click the rack then the box or switch. a first client is waiting in the offers on the right. the game is paused.",
   "help.fault.title": "a client writes to you",
   "help.fault.text": "the mail on the right gives the [hi|contract] number, not the server. go look at the floor: a [alert|red light], or a rack running hot? clients are sometimes wrong. then answer, and if it is true, click the server and [cold|reboot] or [cold|replace the part] at the bottom left. the game is paused.",
   "panel.invest": "investments",

@@ -71,7 +71,7 @@ test("signing turns an offer into a contract and takes free servers of its kind"
   for (const k of ["web", "storage", "web", "web"] as const) addServer(s, room, 21, 21, k);
   const o = offer(s, { kind: "web", count: 2 });
   expect(signOffer(s, o.id)).toBe(true);
-  expect(s.offers).toHaveLength(0);
+  expect(s.offers.map((x) => x.id)).not.toContain(o.id);
   const c = s.contracts[0]!;
   expect(c.endsAt).toBe(s.minute + o.days * 1440);
   expect(room.racks[0]!.servers.filter((x) => x.contractId === c.id)).toHaveLength(2);

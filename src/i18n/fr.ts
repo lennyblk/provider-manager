@@ -97,6 +97,8 @@ export const fr = {
   "rep.ignored": "mail sans réponse",
   "log.mail-good": "a apprécié ta réponse",
   "log.mail-bad": "n'est pas content de ta réponse",
+  "help.rack.title": "branche tes baies",
+  "help.rack.text": "une baie sert ses clients seulement si elle est [hi|branchée au réseau] : en direct sur le boîtier réseau (4 ports, fait tout seul tant qu'il en reste), ou sur un [cold|switch] que tu poses. pour brancher : outil [hi|câbler] (v), clique la baie puis le boîtier ou le switch. un premier client t'attend dans les offres à droite. le jeu est en pause.",
   "help.fault.title": "un client t'écrit",
   "help.fault.text": "le mail à droite donne le numéro de [hi|contrat], pas le serveur. va voir sur la salle : [alert|témoin rouge] ou baie trop chaude ? les clients se trompent parfois. ensuite réponds, et si c'est vrai, clique le serveur puis [cold|redémarrer] ou [cold|remplacer la pièce] en bas à gauche. le jeu est en pause.",
   "panel.invest": "investissements",
