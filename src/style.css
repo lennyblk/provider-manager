@@ -33,7 +33,7 @@ html, body {
   --bottom: 76px;
   display: grid;
   height: 100vh;
-  grid-template-rows: 36px minmax(0, 1fr) 4px var(--bottom);
+  grid-template-rows: 36px minmax(0, 1fr) 4px minmax(var(--bottom), max-content); /* grows so no group is hidden */
   grid-template-columns: var(--left) 4px minmax(0, 1fr) 4px var(--right);
   grid-template-areas:
     "top top top top top"
