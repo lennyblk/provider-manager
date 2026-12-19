@@ -1,8 +1,8 @@
 export const PALETTE = {
-  bg: "#0e1013",
-  panel: "#111418",
-  line: "#22262c",
-  line2: "#2e333a",
+  bg: "#10120f",
+  panel: "#10120f",
+  line: "#23261f",
+  line2: "#2f332a",
   txt: "#c3c7cd",
   hi: "#e6e8eb",
   dim: "#6b7079",
@@ -14,8 +14,8 @@ export const PALETTE = {
   storage: "#a397e8",
   gpu: "#d987b4",
   // floor tints, the only shades outside the UI palette
-  floor: "#121519",
-  floorDot: "#2e333a",
+  floor: "#10120f",
+  floorDot: "#2f332a",
 } as const;
 
 export const FONT = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';

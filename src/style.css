@@ -1,8 +1,8 @@
 :root {
-  --bg: #0e1013;
-  --panel: #111418;
-  --line: #22262c;
-  --line2: #2e333a;
+  --bg: #10120f;
+  --panel: #10120f;
+  --line: #23261f;
+  --line2: #2f332a;
   --txt: #c3c7cd;
   --hi: #e6e8eb;
   --dim: #6b7079;
@@ -219,7 +219,7 @@ h2 { margin: 0 0 6px; font: inherit; }
 
 .menubtn { height: 24px; padding: 0 8px; font: inherit; color: var(--txt); background: none; border: 1px solid var(--line2); border-radius: 3px; cursor: pointer; }
 .menubtn:hover { color: var(--hi); }
-#menu { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(14, 16, 19, 0.82); }
+#menu { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(16, 18, 15, 0.82); }
 .menubox { width: 320px; max-height: 90vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 24px; background: var(--panel); border: 1px solid var(--line2); border-radius: 6px; }
 .menubox h1, .menubox h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .menubox p { margin: 0; }
